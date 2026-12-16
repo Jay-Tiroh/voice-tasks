@@ -14,6 +14,7 @@ export { HeaderBackdrop, type HeaderBackdropProps } from "./HeaderBackdrop";
 export { IconButton, type IconButtonProps } from "./IconButton";
 export { Screen, type ScreenEdge, type ScreenProps } from "./Screen";
 export { SectionLabel, type SectionLabelProps } from "./SectionLabel";
+export { TabBar } from "./TabBar";
 export { TaskRow, type TaskRowProps } from "./TaskRow";
 export { TextField, type TextFieldProps } from "./TextField";
 export { ThemeSwitcher, type ThemeSwitcherProps } from "./ThemeSwitcher";

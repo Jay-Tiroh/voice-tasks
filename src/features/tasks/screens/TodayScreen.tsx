@@ -19,9 +19,7 @@ import { formatTaskDate } from "../utils/task-date";
 export function TodayScreen() {
   const tasks = useTasksStore((state) => state.tasks);
   const toggleTask = useTasksStore((state) => state.toggleTask);
-  const [mutedColor] = useCSSVariable(["--color-foreground-muted"]) as [
-    string,
-  ];
+  const [mutedColor] = useCSSVariable(["--color-foreground-muted"]) as [string];
 
   const sortedTasks = useMemo(
     () =>
@@ -42,7 +40,7 @@ export function TodayScreen() {
     <Screen
       scroll
       edges={["bottom", "left", "right"]}
-      contentContainerClassName="gap-4 p-4"
+      contentContainerClassName="gap-4 px-4 pb-28 pt-4"
     >
       <HeaderBackdrop className="-mx-4 -mt-4 rounded-b-3xl px-4 pb-5 pt-4">
         <View className="gap-1">
@@ -60,9 +58,7 @@ export function TodayScreen() {
       {tasks.length === 0 ? (
         <Card padding="none">
           <EmptyState
-            icon={
-              <Ionicons name="mic-outline" size={24} color={mutedColor} />
-            }
+            icon={<Ionicons name="mic-outline" size={24} color={mutedColor} />}
             title="No tasks yet"
             description="Tap the mic and say what you need to do."
           />
