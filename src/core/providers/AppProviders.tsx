@@ -1,9 +1,11 @@
+import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { useFonts } from "expo-font";
 import { ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { type ReactNode, useEffect } from "react";
 import { View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { restoreThemePreference, useNavigationTheme } from "@/core/theme";
 
@@ -32,11 +34,15 @@ export function AppProviders({ children }: AppProvidersProps) {
   }
 
   return (
-    <ThemeProvider value={navigationTheme}>
-      <View className="flex-1 bg-background">
-        <StatusBar style={navigationTheme.dark ? "light" : "dark"} />
-        {children}
-      </View>
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={navigationTheme}>
+        <BottomSheetModalProvider>
+          <View className="flex-1 bg-background">
+            <StatusBar style={navigationTheme.dark ? "light" : "dark"} />
+            {children}
+          </View>
+        </BottomSheetModalProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }

@@ -60,7 +60,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: "Today",
-          headerTitle: "Voice Tasks",
+          headerShown: false,
           tabBarIcon: TodayTabIcon,
         }}
       />

@@ -9,6 +9,11 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
   dev/EAS build. These were intentionally not changed here to avoid requiring a
   rebuild.
 - Revisit native splash dark-mode styling in a future dev build.
+- Install `expo-blur` (`pnpm exec expo install expo-blur`) and wire the sheet
+  backdrop in the next dev build: wrap the screen and tab bar in
+  `BlurTargetView`, pass its ref to `BlurView` as `blurTarget` from outside the
+  target, use `blurMethod="dimezisBlurViewSdk31Plus"` on Android, fade it with
+  the sheet, and tint it to the active theme.
 
 ## Theming
 

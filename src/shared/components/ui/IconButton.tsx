@@ -12,11 +12,15 @@ import type { ButtonVariant } from "./Button";
 
 const iconButtonStyles = tv({
   slots: {
-    base: "relative h-9 w-9 items-center justify-center overflow-hidden rounded-full",
+    base: "relative items-center justify-center overflow-hidden rounded-full",
     icon: "items-center justify-center",
     spinner: "absolute inset-0 items-center justify-center",
   },
   variants: {
+    size: {
+      md: { base: "h-9 w-9" },
+      touch: { base: "h-11 w-11" },
+    },
     variant: {
       primary: { base: "bg-primary shadow-sm" },
       secondary: { base: "bg-primary-soft shadow-sm" },
@@ -32,6 +36,7 @@ const iconButtonStyles = tv({
     },
   },
   defaultVariants: {
+    size: "md",
     variant: "primary",
     active: false,
     disabled: false,
@@ -63,6 +68,7 @@ export type IconButtonProps = Omit<
   icon: ReactNode;
   accessibilityLabel: string;
   variant?: ButtonVariant;
+  size?: "md" | "touch";
   active?: boolean;
   loading?: boolean;
   disabled?: boolean;
@@ -73,6 +79,7 @@ export function IconButton({
   icon,
   accessibilityLabel,
   variant = "primary",
+  size = "md",
   active = false,
   loading = false,
   disabled = false,
@@ -87,6 +94,7 @@ export function IconButton({
   const [pressed, setPressed] = useState(false);
   const isDisabled = disabled || loading;
   const styles = iconButtonStyles({
+    size,
     variant,
     active,
     disabled: isDisabled,

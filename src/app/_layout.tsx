@@ -1,3 +1,4 @@
+import "react-native-gesture-handler";
 import "../global.css";
 
 import { Stack } from "expo-router";
@@ -12,7 +13,7 @@ export default function RootLayout() {
     <AppProviders>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={hasOnboarded} redirectTo="onboarding">
-          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="gallery" />
         </Stack.Protected>
         <Stack.Protected guard={!hasOnboarded} redirectTo="(tabs)">

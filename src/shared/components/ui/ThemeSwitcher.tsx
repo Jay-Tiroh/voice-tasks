@@ -25,26 +25,42 @@ const ICON_SIZE = 18;
 
 const themeSwitcherStyles = tv({
   slots: {
-    base: "h-11 flex-row items-center rounded-full bg-surface p-0.5 shadow-md",
+    segmented:
+      "h-11 flex-row items-center rounded-full bg-surface p-0.5 shadow-md",
     options: "relative h-10 flex-row items-center gap-2",
     indicator:
       "absolute left-0.5 top-0.5 h-9 w-9 rounded-full bg-surface-muted",
     option: "h-10 w-10 items-center justify-center",
+    compact:
+      "h-11 w-11 items-center justify-center rounded-full bg-transparent",
+  },
+  variants: {
+    variant: {
+      segmented: {},
+      compact: {},
+    },
+  },
+  defaultVariants: {
+    variant: "segmented",
   },
 });
 
 export type ThemeSwitcherProps = {
   className?: string;
+  variant?: "segmented" | "compact";
 };
 
-export function ThemeSwitcher({ className }: ThemeSwitcherProps) {
+export function ThemeSwitcher({
+  className,
+  variant = "segmented",
+}: ThemeSwitcherProps) {
   const { preference, setPreference } = useThemePreference();
   const [foreground, foregroundMuted] = useCSSVariable([
     "--color-foreground",
     "--color-foreground-muted",
   ]) as [string, string];
   const [reducedMotion, setReducedMotion] = useState(false);
-  const styles = themeSwitcherStyles();
+  const styles = themeSwitcherStyles({ variant });
 
   useEffect(() => {
     let active = true;
@@ -79,8 +95,36 @@ export function ThemeSwitcher({ className }: ThemeSwitcherProps) {
   const mutedColor =
     typeof foregroundMuted === "string" ? foregroundMuted : undefined;
 
+  if (variant === "compact") {
+    const currentOption = THEME_OPTIONS[selectedIndex] ?? THEME_OPTIONS[0];
+    const IconComponent = currentOption.Icon;
+    const handleCycle = () => {
+      const nextOption =
+        THEME_OPTIONS[(selectedIndex + 1) % THEME_OPTIONS.length] ??
+        THEME_OPTIONS[0];
+
+      setPreference(nextOption.value);
+    };
+
+    return (
+      <Pressable
+        onPress={handleCycle}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={`Theme: ${currentOption.label}. Tap to change.`}
+        className={styles.compact({ className })}
+      >
+        <IconComponent
+          weight="regular"
+          size={ICON_SIZE}
+          color={selectedColor}
+        />
+      </Pressable>
+    );
+  }
+
   return (
-    <View className={styles.base({ className })}>
+    <View className={styles.segmented({ className })}>
       <View className={styles.options()}>
         <EaseView
           className={styles.indicator()}

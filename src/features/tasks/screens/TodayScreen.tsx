@@ -1,26 +1,20 @@
-import {
-  MagnifyingGlass,
-  Microphone,
-  Moon,
-  Plus,
-  Sun,
-} from "phosphor-react-native";
+import { MagnifyingGlass } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useCSSVariable, useUniwind } from "uniwind";
+import { useCSSVariable } from "uniwind";
 
-import { useThemePreference } from "@/core/theme";
 import {
   AppText,
-  Fab,
   HeaderBackdrop,
   IconButton,
   Screen,
   SectionLabel,
+  ThemeSwitcher,
 } from "@/shared/components/ui";
 
 import { AddTaskSheet } from "../components/AddTaskSheet";
+import { CaptureFab } from "../components/CaptureFab";
 import { InboxSection } from "../components/InboxSection";
 import { RecordTaskModal } from "../components/RecordTaskModal";
 import { TaskListItem } from "../components/TaskListItem";
@@ -52,8 +46,6 @@ function getGreeting(date: Date): string {
 
 export function TodayScreen() {
   const insets = useSafeAreaInsets();
-  const { theme } = useUniwind();
-  const { setPreference } = useThemePreference();
   const tasks = useTasksStore((state) => state.tasks);
   const addTask = useTasksStore((state) => state.addTask);
   const toggleTask = useTasksStore((state) => state.toggleTask);
@@ -63,10 +55,7 @@ export function TodayScreen() {
   );
   const [addSheetVisible, setAddSheetVisible] = useState(false);
   const [recordModalVisible, setRecordModalVisible] = useState(false);
-  const [foreground, primaryForeground] = useCSSVariable([
-    "--color-foreground",
-    "--color-primary-foreground",
-  ]) as [string, string];
+  const [foreground] = useCSSVariable(["--color-foreground"]) as [string];
 
   const today = useMemo(() => startOfDay(now), [now]);
   const selectedIsToday = isSameDay(selectedDate, today);
@@ -101,12 +90,6 @@ export function TodayScreen() {
   const emptyMessage = selectedIsToday
     ? "Nothing for today. Hold the mic and say it."
     : `Nothing for ${selectedDayLabel}. Hold the mic and say it.`;
-  const isDark = theme === "dark";
-
-  const handleToggleTheme = () => {
-    setPreference(isDark ? "light" : "dark");
-  };
-
   const handleSearchPress = () => undefined;
 
   const handleAddTask = (title: string) => {
@@ -134,33 +117,21 @@ export function TodayScreen() {
               >
                 {summary}
               </AppText>
-              <View className="flex-row items-center gap-2">
+              <View className="flex-row items-center gap-1">
                 <IconButton
-                  variant="surface"
+                  variant="ghost"
+                  size="touch"
                   accessibilityLabel="Search tasks"
                   onPress={handleSearchPress}
                   icon={
                     <MagnifyingGlass
-                      size={17}
+                      size={20}
                       color={foreground}
                       weight="bold"
                     />
                   }
                 />
-                <IconButton
-                  variant="surface"
-                  accessibilityLabel={
-                    isDark ? "Switch to light theme" : "Switch to dark theme"
-                  }
-                  onPress={handleToggleTheme}
-                  icon={
-                    isDark ? (
-                      <Sun size={18} color={foreground} weight="bold" />
-                    ) : (
-                      <Moon size={18} color={foreground} weight="bold" />
-                    )
-                  }
-                />
+                <ThemeSwitcher variant="compact" />
               </View>
             </View>
 
@@ -219,30 +190,10 @@ export function TodayScreen() {
         </View>
       </Screen>
 
-      <View
-        pointerEvents="box-none"
-        className="absolute right-5 items-center gap-2.5"
-        style={{ bottom: insets.bottom + 90 }}
-      >
-        <Fab
-          size="sm"
-          tone="surface"
-          accessibilityLabel="Add task"
-          onPress={() => setAddSheetVisible(true)}
-          icon={<Plus size={20} color={foreground} weight="bold" />}
-        />
-        <Fab
-          size="lg"
-          tone="primary"
-          accessibilityLabel="Hold to record a voice task"
-          onPress={() => setRecordModalVisible(true)}
-          onLongPress={() => setRecordModalVisible(true)}
-          delayLongPress={250}
-          icon={
-            <Microphone size={24} color={primaryForeground} weight="fill" />
-          }
-        />
-      </View>
+      <CaptureFab
+        onRecord={() => setRecordModalVisible(true)}
+        onType={() => setAddSheetVisible(true)}
+      />
 
       <AddTaskSheet
         visible={addSheetVisible}
