@@ -5,12 +5,12 @@ import { tv } from "tailwind-variants";
 
 const fabStyles = tv({
   slots: {
-    base: "relative h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-full bg-primary shadow-md",
+    base: "relative h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-full bg-background shadow-float dark:bg-surface-muted",
     icon: "items-center justify-center",
   },
   variants: {
     disabled: {
-      true: { base: "bg-surface-muted shadow-none" },
+      true: { base: "bg-surface-muted" },
     },
   },
   defaultVariants: {

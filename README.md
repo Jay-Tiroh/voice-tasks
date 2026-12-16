@@ -2,6 +2,14 @@
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+## TODO (native rebuild required)
+
+- Update the native asset colors in `app.json` (adaptive icon background,
+  splash background, notification color) to the final palette during the next
+  dev/EAS build. These were intentionally not changed here to avoid requiring a
+  rebuild.
+- Revisit native splash dark-mode styling in a future dev build.
+
 ## Theming
 
 Semantic color tokens live in `src/global.css` as `--color-*` variables with

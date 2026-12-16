@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { View } from "react-native";
 import { ScopedTheme, useCSSVariable } from "uniwind";
 
@@ -11,8 +11,11 @@ import {
   Chip,
   EmptyState,
   Fab,
+  HeaderBackdrop,
   IconButton,
   Screen,
+  SectionLabel,
+  TaskRow,
   TextField,
   ThemeSwitcher,
   type ButtonVariant,
@@ -23,18 +26,31 @@ type PanelColors = {
   foregroundMuted: string;
   primaryForeground: string;
   priorityHigh: string;
+  primary: string;
 };
 
 function usePanelColors(): PanelColors {
-  const [foreground, foregroundMuted, primaryForeground, priorityHigh] =
-    useCSSVariable([
-      "--color-foreground",
-      "--color-foreground-muted",
-      "--color-primary-foreground",
-      "--color-priority-high",
-    ]) as [string, string, string, string];
+  const [
+    foreground,
+    foregroundMuted,
+    primaryForeground,
+    priorityHigh,
+    primary,
+  ] = useCSSVariable([
+    "--color-foreground",
+    "--color-foreground-muted",
+    "--color-primary-foreground",
+    "--color-priority-high",
+    "--color-primary",
+  ]) as [string, string, string, string, string];
 
-  return { foreground, foregroundMuted, primaryForeground, priorityHigh };
+  return {
+    foreground,
+    foregroundMuted,
+    primaryForeground,
+    priorityHigh,
+    primary,
+  };
 }
 
 function getIconColor(variant: ButtonVariant, colors: PanelColors) {
@@ -49,6 +65,86 @@ function getIconColor(variant: ButtonVariant, colors: PanelColors) {
   return colors.foreground;
 }
 
+type SampleTask = {
+  id: string;
+  title: string;
+  done: boolean;
+  icon: ComponentProps<typeof Ionicons>["name"];
+};
+
+const INITIAL_TASKS: SampleTask[] = [
+  {
+    id: "voice-notes",
+    title: "Review today's voice notes",
+    done: false,
+    icon: "mic-outline",
+  },
+  {
+    id: "project-update",
+    title: "Send project update",
+    done: false,
+    icon: "paper-plane-outline",
+  },
+  {
+    id: "dentist",
+    title: "Book dentist appointment",
+    done: true,
+    icon: "calendar-outline",
+  },
+  {
+    id: "tomorrow",
+    title: "Plan tomorrow's priorities",
+    done: true,
+    icon: "checkmark-circle-outline",
+  },
+];
+
+function HomeSample() {
+  const colors = usePanelColors();
+  const [tasks, setTasks] = useState(INITIAL_TASKS);
+  const remaining = tasks.filter((task) => !task.done).length;
+
+  const toggleTask = (id: string, done: boolean) => {
+    setTasks((current) =>
+      current.map((task) => (task.id === id ? { ...task, done } : task)),
+    );
+  };
+
+  const renderTask = (task: SampleTask) => (
+    <TaskRow
+      key={task.id}
+      title={task.title}
+      done={task.done}
+      onCheckedChange={(done) => toggleTask(task.id, done)}
+      rightIcon={
+        <Ionicons name={task.icon} size={20} color={colors.foregroundMuted} />
+      }
+    />
+  );
+
+  return (
+    <View className="relative overflow-hidden rounded-3xl bg-background shadow-sm">
+      <HeaderBackdrop className="px-5 pb-5 pt-4">
+        <View className="gap-1">
+          <AppText variant="title">Good afternoon</AppText>
+          <AppText tone="muted">{remaining} tasks left for today</AppText>
+        </View>
+      </HeaderBackdrop>
+      <View className="gap-3 px-5 pb-24 pt-2">
+        <SectionLabel>Today</SectionLabel>
+        {tasks.slice(0, 2).map(renderTask)}
+        <SectionLabel>Later</SectionLabel>
+        {tasks.slice(2).map(renderTask)}
+      </View>
+      <Fab
+        className="absolute bottom-4 right-4"
+        accessibilityLabel="Record a task"
+        icon={<Ionicons name="mic" size={22} color={colors.primary} />}
+      />
+    </View>
+  );
+}
+
 function GalleryPanel({ label }: { label: string }) {
   const colors = usePanelColors();
   const [chipOn, setChipOn] = useState(true);
@@ -60,9 +156,15 @@ function GalleryPanel({ label }: { label: string }) {
 
   return (
     <View className="gap-6 rounded-3xl bg-background p-4 shadow-sm">
-      <View className="flex-row items-start justify-between gap-3">
+      <View className="flex-row flex-wrap items-center justify-between gap-3">
         <AppText variant="title">{label} theme</AppText>
         <ThemeSwitcher />
+      </View>
+      <View className="gap-3">
+        <AppText variant="label" tone="muted">
+          Sample home screen
+        </AppText>
+        <HomeSample />
       </View>
 
       <View className="gap-2">
@@ -220,9 +322,7 @@ function GalleryPanel({ label }: { label: string }) {
         <View className="flex-row items-center gap-4">
           <Fab
             accessibilityLabel="Record voice note"
-            icon={
-              <Ionicons name="mic" size={22} color={colors.primaryForeground} />
-            }
+            icon={<Ionicons name="mic" size={22} color={colors.primary} />}
           />
           <Fab
             accessibilityLabel="Record voice note disabled"

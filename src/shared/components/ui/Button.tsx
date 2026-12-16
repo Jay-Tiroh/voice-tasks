@@ -15,7 +15,7 @@ export type ButtonSize = "sm" | "md" | "lg";
 
 const buttonStyles = tv({
   slots: {
-    base: "relative flex-row items-center justify-center overflow-hidden rounded-xl",
+    base: "relative flex-row items-center justify-center overflow-hidden rounded-full",
     content: "flex-row items-center justify-center gap-2",
     label: "font-lexend-semibold",
     icon: "shrink-0 items-center justify-center",

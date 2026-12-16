@@ -11,6 +11,7 @@ import {
   Chip,
   EmptyState,
   Fab,
+  HeaderBackdrop,
   IconButton,
   Screen,
   TextField,
@@ -23,18 +24,31 @@ type PanelColors = {
   foregroundMuted: string;
   primaryForeground: string;
   priorityHigh: string;
+  primary: string;
 };
 
 function usePanelColors(): PanelColors {
-  const [foreground, foregroundMuted, primaryForeground, priorityHigh] =
-    useCSSVariable([
-      "--color-foreground",
-      "--color-foreground-muted",
-      "--color-primary-foreground",
-      "--color-priority-high",
-    ]) as [string, string, string, string];
+  const [
+    foreground,
+    foregroundMuted,
+    primaryForeground,
+    priorityHigh,
+    primary,
+  ] = useCSSVariable([
+    "--color-foreground",
+    "--color-foreground-muted",
+    "--color-primary-foreground",
+    "--color-priority-high",
+    "--color-primary",
+  ]) as [string, string, string, string, string];
 
-  return { foreground, foregroundMuted, primaryForeground, priorityHigh };
+  return {
+    foreground,
+    foregroundMuted,
+    primaryForeground,
+    priorityHigh,
+    primary,
+  };
 }
 
 function getIconColor(variant: ButtonVariant, colors: PanelColors) {
@@ -89,13 +103,15 @@ export function HomeScreen() {
       edges={["bottom", "left", "right"]}
       contentContainerClassName="gap-6 p-4"
     >
-      <View className="flex-row items-start justify-between gap-3">
-        <View className="flex-1 gap-1">
-          <AppText variant="display">Voice Tasks</AppText>
-          <AppText tone="muted">Shared UI component playground</AppText>
+      <HeaderBackdrop className="-mx-4 -mt-4 rounded-b-3xl px-4 pb-5 pt-4">
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="flex-1 gap-1">
+            <AppText variant="display">Voice Tasks</AppText>
+            <AppText tone="muted">Shared UI component playground</AppText>
+          </View>
+          <ThemeSwitcher />
         </View>
-        <ThemeSwitcher />
-      </View>
+      </HeaderBackdrop>
 
       <View className="gap-2">
         <AppText variant="label" tone="muted">
@@ -253,9 +269,7 @@ export function HomeScreen() {
           <Fab
             accessibilityLabel="Record voice task"
             onPress={recordPress}
-            icon={
-              <Ionicons name="mic" size={22} color={colors.primaryForeground} />
-            }
+            icon={<Ionicons name="mic" size={22} color={colors.primary} />}
           />
           <Fab
             accessibilityLabel="Disabled record button"

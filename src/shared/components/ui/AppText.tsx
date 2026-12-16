@@ -15,7 +15,7 @@ const appTextStyles = tv({
     tone: {
       default: "text-foreground",
       muted: "text-foreground-muted",
-      primary: "text-foreground dark:text-primary",
+      primary: "text-primary",
       danger: "text-priority-high",
     },
   },

@@ -7,25 +7,25 @@ import { useCSSVariable } from "uniwind";
 
 const checkboxStyles = tv({
   slots: {
-    root: "relative min-h-12 min-w-12 justify-center self-start",
+    root: "relative min-h-12 min-w-12 justify-center",
     content: "flex-row items-center gap-3",
-    box: "h-6 w-6 items-center justify-center rounded-full",
+    box: "h-6 w-6 items-center justify-center rounded-full border",
     label: "font-lexend-regular text-base",
   },
   variants: {
     checked: {
       true: {
-        box: "bg-primary",
+        box: "border-primary bg-primary",
         label: "text-foreground-muted line-through",
       },
       false: {
-        box: "bg-surface-muted",
+        box: "border-border bg-transparent",
         label: "text-foreground",
       },
     },
     disabled: {
       true: {
-        box: "bg-surface-muted",
+        box: "border-border bg-surface-muted",
         label: "text-foreground-muted",
       },
     },

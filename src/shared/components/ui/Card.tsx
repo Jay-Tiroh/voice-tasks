@@ -2,7 +2,7 @@ import { View, type ViewProps } from "react-native";
 import { tv, type VariantProps } from "tailwind-variants";
 
 const cardStyles = tv({
-  base: "rounded-2xl shadow-sm",
+  base: "rounded-3xl shadow-sm",
   variants: {
     variant: {
       default: "bg-surface",

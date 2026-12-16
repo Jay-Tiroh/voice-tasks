@@ -13,7 +13,7 @@ const textFieldStyles = tv({
     root: "gap-1.5",
     label: "font-lexend-medium text-sm text-foreground",
     field:
-      "flex-row items-center gap-2 rounded-xl border border-border bg-surface px-3.5",
+      "flex-row items-center gap-2 rounded-2xl border border-border bg-surface px-3.5",
     input: "flex-1 py-3 font-lexend-regular text-base text-foreground",
     icon: "shrink-0",
     helper: "font-lexend-regular text-xs text-foreground-muted",

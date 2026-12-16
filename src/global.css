@@ -8,6 +8,11 @@
     --font-lexend-bold: "Lexend-Bold";
 }
 
+@utility shadow-float {
+    box-shadow: 0 18px 44px -14px
+        color-mix(in srgb, var(--color-primary) 26%, transparent);
+}
+
 /*
  * Semantic, role-based color tokens. Every theme variant must define the same
  * set of variables. To add another palette, declare a new @variant block here
@@ -17,36 +22,40 @@
     :root {
         @variant light {
             --color-background: #ffffff;
-            --color-surface: #ffffff;
-            --color-surface-muted: #e5e5e5;
-            --color-foreground: #14213d;
-            --color-foreground-muted: #5c6479;
-            --color-placeholder: #9aa0ae;
-            --color-border: #e5e5e5;
-            --color-primary: #fca311;
-            --color-primary-foreground: #14213d;
-            --color-primary-soft: #fef0d9;
-            --color-success: #15803d;
-            --color-priority-high: #dc2626;
-            --color-priority-medium: #2563eb;
+            --color-surface: #f8f6f7;
+            --color-surface-muted: #efedf0;
+            --color-foreground: #26262b;
+            --color-foreground-muted: #74747e;
+            --color-placeholder: #b4b4bc;
+            --color-border: #efedf0;
+            --color-primary: #5566f6;
+            --color-primary-foreground: #ffffff;
+            --color-primary-soft: #e6e9fd;
+            --color-header-glow: #fbefcf;
+            --color-header-tint: #cbdaf2;
+            --color-success: #2f855a;
+            --color-priority-high: #c0392b;
+            --color-priority-medium: #3b6fd9;
             --color-priority-low: #6b7280;
         }
 
         @variant dark {
-            --color-background: #000000;
-            --color-surface: #14213d;
-            --color-surface-muted: #1f2f52;
-            --color-foreground: #ffffff;
-            --color-foreground-muted: #a7aec1;
-            --color-placeholder: #6f7891;
-            --color-border: #2a3a5e;
-            --color-primary: #fca311;
-            --color-primary-foreground: #000000;
-            --color-primary-soft: #3a2c12;
-            --color-success: #4ade80;
-            --color-priority-high: #f87171;
-            --color-priority-medium: #60a5fa;
-            --color-priority-low: #9ca3af;
+            --color-background: #0f1014;
+            --color-surface: #1a1b21;
+            --color-surface-muted: #24262e;
+            --color-foreground: #f4f4f6;
+            --color-foreground-muted: #a2a3ad;
+            --color-placeholder: #696b76;
+            --color-border: #2a2c35;
+            --color-primary: #7c8aff;
+            --color-primary-foreground: #0f1014;
+            --color-primary-soft: #232847;
+            --color-header-glow: #2a2519;
+            --color-header-tint: #171d33;
+            --color-success: #6dd3a3;
+            --color-priority-high: #f08a8a;
+            --color-priority-medium: #8faef5;
+            --color-priority-low: #a2a3ad;
         }
     }
 }
