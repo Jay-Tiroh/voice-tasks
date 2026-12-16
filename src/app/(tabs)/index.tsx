@@ -1,5 +1,5 @@
-import { HomeScreen } from "@/features/tasks";
+import { TodayScreen } from "@/features/tasks";
 
-export default function HomeRoute() {
-  return <HomeScreen />;
+export default function TodayRoute() {
+  return <TodayScreen />;
 }
