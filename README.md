@@ -9,7 +9,7 @@ matching `@variant light` and `@variant dark` blocks. Use them through classes
 such as `bg-background`, `text-foreground-muted`, or `border-border`.
 
 The theme preference (`system`, `light`, or `dark`) is stored in MMKV by a
-Zustand store in `src/lib/theme/`. Use `useThemePreference()` to read or change
+Zustand store in `src/core/theme/`. Use `useThemePreference()` to read or change
 it; the saved preference is restored before the first screen renders.
 
 ### Adding another palette

@@ -39,3 +39,64 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Git workflow
+
+- Work on the `dev` branch. Before starting a feature, check the current
+  branch and switch to `dev` (create it if it doesn't exist).
+- A feature isn't done until it is committed. After implementing one:
+  1. Run `pnpm exec tsc --noEmit` and the lint/test scripts, if present.
+  2. If they pass, stage only the files for this feature. Review
+     `git status` first and never commit `.env` files or secrets.
+  3. Commit to `dev` using Conventional Commits, e.g.
+     `feat(tasks): add task list item`.
+- One feature per commit. If checks fail, fix them before committing.
+- If there are unrelated uncommitted changes, leave them and tell me.
+- Don't push, merge into `main`, amend or force anything unless I ask.
+
+## Project structure
+
+```text
+src/
+  app/                  Expo Router routes and layouts only
+    (tabs)/             home, notes, settings
+  assets/               runtime animations, fonts, icons, images
+  core/                 app-wide infrastructure
+    api/                clients (later)
+    hooks/              app lifecycle hooks
+    providers/          AppProviders.tsx
+    services/           notifications and other external services
+    storage/            mmkv.ts
+    store/              app-wide state
+    theme/              theme preference
+    types/
+    utils/
+  features/             tasks, notes, voice, search, settings (auth later)
+  shared/               reusable code with no feature knowledge
+    components/         (with ui/)
+    constants/
+    hooks/
+    store/
+    utils/
+  global.css
+```
+
+Root `assets/` holds assets referenced by `app.json` (app icons, splash,
+notification icon, favicon). `src/assets/` holds runtime assets imported by app
+code.
+
+Inside each feature, use only the folders it needs: `api`, `components`,
+`constants`, `data`, `hooks`, `screens`, `store`, `types`, `utils`,
+`validation`, plus an `index.ts` that exports its public surface.
+
+## Architecture rules
+
+- Route files stay thin: they render a screen from a feature.
+- Features import other features only through their `index.ts`.
+- `shared/` and `core/` never import from `features/`. `AppProviders` may import
+  from a feature only when it must wire one in.
+- Screens reach data through repository interfaces in the feature's `data/`
+  folder, never through MMKV or Appwrite directly.
+- Don't create empty folders or placeholder files beyond what's needed.
+- Naming: PascalCase components and screens, `useX` for hooks, `name.api.ts`,
+  `name.store.ts`, `name.types.ts`, `name.validation.ts`.

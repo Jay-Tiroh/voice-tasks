@@ -1,8 +1,11 @@
 import { Uniwind } from "uniwind";
 import { create } from "zustand";
 
-import { getStoredThemePreference, setStoredThemePreference } from "./storage";
-import { DEFAULT_THEME_PREFERENCE, type ThemePreference } from "./types";
+import {
+  getStoredThemePreference,
+  setStoredThemePreference,
+} from "./theme.storage";
+import { DEFAULT_THEME_PREFERENCE, type ThemePreference } from "./theme.types";
 
 const applyThemePreference = (preference: ThemePreference) => {
   Uniwind.setTheme(preference);
