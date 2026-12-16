@@ -22,6 +22,7 @@ const iconButtonStyles = tv({
       secondary: { base: "bg-primary-soft shadow-sm" },
       ghost: { base: "bg-transparent shadow-none" },
       danger: { base: "bg-priority-high/10 shadow-sm" },
+      surface: { base: "bg-surface shadow-sm" },
     },
     active: {
       true: { base: "bg-primary-soft shadow-sm" },

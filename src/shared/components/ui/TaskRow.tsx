@@ -1,22 +1,24 @@
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import { tv } from "tailwind-variants";
 
 import { Checkbox } from "./Checkbox";
 
 const taskRowStyles = tv({
   slots: {
-    base: "rounded-3xl p-4 shadow-sm",
-    content: "flex-row items-center gap-3",
+    base: "h-[60px] flex-row items-center gap-3 rounded-[22px] px-4",
+    title: "flex-1 font-lexend-medium text-[15px] leading-snug",
     accessory: "shrink-0 items-center justify-center",
   },
   variants: {
     done: {
       true: {
-        base: "bg-background shadow-none",
+        base: "bg-surface/60",
+        title: "text-foreground-muted line-through",
       },
       false: {
         base: "bg-surface",
+        title: "text-foreground",
       },
     },
   },
@@ -46,25 +48,31 @@ export function TaskRow({
 
   return (
     <View className={styles.base({ className })}>
-      <View className={styles.content()}>
-        <Checkbox
-          checked={done}
-          onCheckedChange={onCheckedChange}
-          label={title}
-          accessibilityLabel={accessibilityLabel}
-          className="flex-1"
-        />
-        {rightIcon ? (
-          <View
-            className={styles.accessory()}
-            accessible={false}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            {rightIcon}
-          </View>
-        ) : null}
-      </View>
+      <Checkbox
+        size="sm"
+        checked={done}
+        onCheckedChange={onCheckedChange}
+        accessibilityLabel={accessibilityLabel ?? title}
+      />
+      <Text
+        className={styles.title()}
+        numberOfLines={1}
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {title}
+      </Text>
+      {rightIcon ? (
+        <View
+          className={styles.accessory()}
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {rightIcon}
+        </View>
+      ) : null}
     </View>
   );
 }

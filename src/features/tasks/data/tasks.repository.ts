@@ -1,47 +1,76 @@
-import { mmkv } from "@/core/storage/mmkv";
-
 import type { Task } from "../types/task.types";
 
-const STORAGE_KEY = "tasks";
+const atTime = (dayOffset: number, hours: number, minutes = 0) => {
+  const date = new Date();
 
-const isTask = (value: unknown): value is Task => {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
+  date.setDate(date.getDate() + dayOffset);
+  date.setHours(hours, minutes, 0, 0);
 
-  const task = value as Record<string, unknown>;
-
-  return (
-    typeof task.id === "string" &&
-    typeof task.title === "string" &&
-    typeof task.dueAt === "string" &&
-    typeof task.done === "boolean" &&
-    typeof task.createdAt === "string"
-  );
+  return date.toISOString();
 };
+
+const createSeedTasks = (): Task[] => [
+  {
+    id: "seed-submit-logbook",
+    title: "Submit logbook",
+    dueAt: atTime(-1, 17),
+    done: false,
+    createdAt: atTime(-2, 9),
+  },
+  {
+    id: "seed-call-tunde",
+    title: "Call Tunde",
+    dueAt: atTime(0, 15),
+    done: false,
+    createdAt: atTime(-1, 9),
+  },
+  {
+    id: "seed-buy-data",
+    title: "Buy data",
+    dueAt: atTime(0, 18),
+    done: false,
+    createdAt: atTime(-1, 9, 5),
+  },
+  {
+    id: "seed-morning-walk",
+    title: "Morning walk",
+    dueAt: atTime(0, 8),
+    done: true,
+    createdAt: atTime(-1, 9, 10),
+  },
+  {
+    id: "seed-book-dentist",
+    title: "Book dentist appointment",
+    dueAt: null,
+    done: false,
+    createdAt: atTime(-1, 10),
+  },
+  {
+    id: "seed-plan-weekend",
+    title: "Plan weekend",
+    dueAt: null,
+    done: false,
+    createdAt: atTime(-1, 10, 5),
+  },
+  {
+    id: "seed-read-pages",
+    title: "Read 20 pages",
+    dueAt: null,
+    done: false,
+    createdAt: atTime(-1, 10, 10),
+  },
+];
 
 export type TasksRepository = {
   list: () => Task[];
   save: (tasks: Task[]) => void;
 };
 
+let tasks: Task[] = createSeedTasks();
+
 export const tasksRepository: TasksRepository = {
-  list: () => {
-    const stored = mmkv.getString(STORAGE_KEY);
-
-    if (!stored) {
-      return [];
-    }
-
-    try {
-      const parsed: unknown = JSON.parse(stored);
-
-      return Array.isArray(parsed) ? parsed.filter(isTask) : [];
-    } catch {
-      return [];
-    }
-  },
-  save: (tasks) => {
-    mmkv.set(STORAGE_KEY, JSON.stringify(tasks));
+  list: () => tasks.map((task) => ({ ...task })),
+  save: (nextTasks) => {
+    tasks = nextTasks.map((task) => ({ ...task }));
   },
 };

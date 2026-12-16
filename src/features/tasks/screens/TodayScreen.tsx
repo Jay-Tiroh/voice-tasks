@@ -1,97 +1,259 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useMemo } from "react";
+import {
+  MagnifyingGlass,
+  Microphone,
+  Moon,
+  Plus,
+  Sun,
+} from "phosphor-react-native";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
-import { useCSSVariable } from "uniwind";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useCSSVariable, useUniwind } from "uniwind";
 
+import { useThemePreference } from "@/core/theme";
 import {
   AppText,
-  Card,
-  EmptyState,
+  Fab,
   HeaderBackdrop,
+  IconButton,
   Screen,
   SectionLabel,
 } from "@/shared/components/ui";
 
+import { AddTaskSheet } from "../components/AddTaskSheet";
+import { InboxSection } from "../components/InboxSection";
+import { RecordTaskModal } from "../components/RecordTaskModal";
 import { TaskListItem } from "../components/TaskListItem";
+import { WeekStrip } from "../components/WeekStrip";
 import { useTasksStore } from "../store/tasks.store";
-import { formatTaskDate } from "../utils/task-date";
+import {
+  formatHeaderDate,
+  formatSelectedDayLabel,
+  isSameDay,
+  isTaskOverdue,
+  startOfDay,
+} from "../utils/task-date";
+
+const USER_NAME = "Jethro";
+
+function getGreeting(date: Date): string {
+  const hour = date.getHours();
+
+  if (hour < 12) {
+    return "Morning";
+  }
+
+  if (hour < 17) {
+    return "Afternoon";
+  }
+
+  return "Evening";
+}
 
 export function TodayScreen() {
+  const insets = useSafeAreaInsets();
+  const { theme } = useUniwind();
+  const { setPreference } = useThemePreference();
   const tasks = useTasksStore((state) => state.tasks);
+  const addTask = useTasksStore((state) => state.addTask);
   const toggleTask = useTasksStore((state) => state.toggleTask);
-  const [mutedColor] = useCSSVariable(["--color-foreground-muted"]) as [string];
+  const [now] = useState(() => new Date());
+  const [selectedDate, setSelectedDate] = useState(() =>
+    startOfDay(new Date()),
+  );
+  const [addSheetVisible, setAddSheetVisible] = useState(false);
+  const [recordModalVisible, setRecordModalVisible] = useState(false);
+  const [foreground, primaryForeground] = useCSSVariable([
+    "--color-foreground",
+    "--color-primary-foreground",
+  ]) as [string, string];
 
-  const sortedTasks = useMemo(
+  const today = useMemo(() => startOfDay(now), [now]);
+  const selectedIsToday = isSameDay(selectedDate, today);
+
+  const datedTasks = useMemo(
     () =>
-      [...tasks].sort(
-        (a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime(),
-      ),
+      tasks
+        .filter((task) => task.dueAt !== null)
+        .sort(
+          (a, b) =>
+            new Date(a.dueAt as string).getTime() -
+            new Date(b.dueAt as string).getTime(),
+        ),
     [tasks],
   );
-  const todayTasks = sortedTasks.filter(
-    (task) => formatTaskDate(task.dueAt) === "Today",
+
+  const openCount = datedTasks.filter((task) => !task.done).length;
+  const overdueCount = datedTasks.filter((task) =>
+    isTaskOverdue(task.dueAt, task.done, now),
+  ).length;
+  const overdueTasks = selectedIsToday
+    ? datedTasks.filter((task) => isTaskOverdue(task.dueAt, task.done, now))
+    : [];
+  const selectedTasks = datedTasks.filter(
+    (task) => task.dueAt && isSameDay(new Date(task.dueAt), selectedDate),
   );
-  const upcomingTasks = sortedTasks.filter(
-    (task) => formatTaskDate(task.dueAt) !== "Today",
-  );
-  const remaining = tasks.filter((task) => !task.done).length;
+  const inboxTasks = tasks.filter((task) => task.dueAt === null);
+
+  const summary = `${formatHeaderDate(now)} · ${openCount} open, ${overdueCount} overdue`;
+  const greeting = getGreeting(now);
+  const selectedDayLabel = formatSelectedDayLabel(selectedDate, now);
+  const emptyMessage = selectedIsToday
+    ? "Nothing for today. Hold the mic and say it."
+    : `Nothing for ${selectedDayLabel}. Hold the mic and say it.`;
+  const isDark = theme === "dark";
+
+  const handleToggleTheme = () => {
+    setPreference(isDark ? "light" : "dark");
+  };
+
+  const handleSearchPress = () => undefined;
+
+  const handleAddTask = (title: string) => {
+    const dueDate = new Date(selectedDate);
+
+    dueDate.setHours(9, 0, 0, 0);
+    addTask({ title, dueAt: dueDate.toISOString() });
+  };
 
   return (
-    <Screen
-      scroll
-      edges={["bottom", "left", "right"]}
-      contentContainerClassName="gap-4 px-4 pb-28 pt-4"
-    >
-      <HeaderBackdrop className="-mx-4 -mt-4 rounded-b-3xl px-4 pb-5 pt-4">
-        <View className="gap-1">
-          <AppText variant="display">Today</AppText>
-          <AppText tone="muted">
-            {remaining === 0
-              ? tasks.length === 0
-                ? "Your tasks will show up here"
-                : "All caught up"
-              : `${remaining} ${remaining === 1 ? "task" : "tasks"} left`}
-          </AppText>
-        </View>
-      </HeaderBackdrop>
-
-      {tasks.length === 0 ? (
-        <Card padding="none">
-          <EmptyState
-            icon={<Ionicons name="mic-outline" size={24} color={mutedColor} />}
-            title="No tasks yet"
-            description="Tap the mic and say what you need to do."
-          />
-        </Card>
-      ) : (
-        <View className="gap-4">
-          {todayTasks.length > 0 ? (
-            <View className="gap-3">
-              <SectionLabel>Today</SectionLabel>
-              {todayTasks.map((task) => (
-                <TaskListItem
-                  key={task.id}
-                  task={task}
-                  onToggle={() => toggleTask(task.id)}
+    <View className="flex-1 bg-background">
+      <Screen
+        scroll
+        edges={["left", "right", "bottom"]}
+        contentContainerClassName="pb-56"
+      >
+        <HeaderBackdrop variant="corners" className="pb-0">
+          <View className="px-5" style={{ paddingTop: insets.top + 12 }}>
+            <View className="flex-row items-center justify-between gap-3">
+              <AppText
+                variant="caption"
+                tone="muted"
+                className="flex-1 font-lexend-medium"
+                numberOfLines={1}
+              >
+                {summary}
+              </AppText>
+              <View className="flex-row items-center gap-2">
+                <IconButton
+                  variant="surface"
+                  accessibilityLabel="Search tasks"
+                  onPress={handleSearchPress}
+                  icon={
+                    <MagnifyingGlass
+                      size={17}
+                      color={foreground}
+                      weight="bold"
+                    />
+                  }
                 />
-              ))}
+                <IconButton
+                  variant="surface"
+                  accessibilityLabel={
+                    isDark ? "Switch to light theme" : "Switch to dark theme"
+                  }
+                  onPress={handleToggleTheme}
+                  icon={
+                    isDark ? (
+                      <Sun size={18} color={foreground} weight="bold" />
+                    ) : (
+                      <Moon size={18} color={foreground} weight="bold" />
+                    )
+                  }
+                />
+              </View>
+            </View>
+
+            <AppText variant="hero" className="mt-2">
+              {greeting},{" "}
+              <AppText variant="hero" className="text-primary/60">
+                {USER_NAME}
+              </AppText>
+            </AppText>
+
+            <WeekStrip
+              className="mt-5"
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+            />
+          </View>
+        </HeaderBackdrop>
+
+        <View className="mt-6 gap-5 px-5">
+          {overdueTasks.length > 0 ? (
+            <View className="gap-3">
+              <SectionLabel tone="late">Overdue</SectionLabel>
+              <View className="gap-2">
+                {overdueTasks.map((task) => (
+                  <TaskListItem
+                    key={task.id}
+                    task={task}
+                    overdue
+                    onToggle={() => toggleTask(task.id)}
+                  />
+                ))}
+              </View>
             </View>
           ) : null}
 
-          {upcomingTasks.length > 0 ? (
-            <View className="gap-3">
-              <SectionLabel>Upcoming</SectionLabel>
-              {upcomingTasks.map((task) => (
-                <TaskListItem
-                  key={task.id}
-                  task={task}
-                  onToggle={() => toggleTask(task.id)}
-                />
-              ))}
-            </View>
-          ) : null}
+          <View className="gap-3">
+            <SectionLabel>{selectedDayLabel}</SectionLabel>
+            {selectedTasks.length === 0 ? (
+              <AppText tone="muted" className="py-6 text-center">
+                {emptyMessage}
+              </AppText>
+            ) : (
+              <View className="gap-2">
+                {selectedTasks.map((task) => (
+                  <TaskListItem
+                    key={task.id}
+                    task={task}
+                    onToggle={() => toggleTask(task.id)}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+
+          <InboxSection tasks={inboxTasks} onToggleTask={toggleTask} />
         </View>
-      )}
-    </Screen>
+      </Screen>
+
+      <View
+        pointerEvents="box-none"
+        className="absolute right-5 items-center gap-2.5"
+        style={{ bottom: insets.bottom + 90 }}
+      >
+        <Fab
+          size="sm"
+          tone="surface"
+          accessibilityLabel="Add task"
+          onPress={() => setAddSheetVisible(true)}
+          icon={<Plus size={20} color={foreground} weight="bold" />}
+        />
+        <Fab
+          size="lg"
+          tone="primary"
+          accessibilityLabel="Hold to record a voice task"
+          onPress={() => setRecordModalVisible(true)}
+          onLongPress={() => setRecordModalVisible(true)}
+          delayLongPress={250}
+          icon={
+            <Microphone size={24} color={primaryForeground} weight="fill" />
+          }
+        />
+      </View>
+
+      <AddTaskSheet
+        visible={addSheetVisible}
+        dueLabel={selectedDayLabel}
+        onClose={() => setAddSheetVisible(false)}
+        onSubmit={handleAddTask}
+      />
+      <RecordTaskModal
+        visible={recordModalVisible}
+        onClose={() => setRecordModalVisible(false)}
+      />
+    </View>
   );
 }

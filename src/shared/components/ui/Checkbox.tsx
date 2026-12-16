@@ -2,24 +2,38 @@ import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, Text, View, type PressableProps } from "react-native";
 import { EaseView } from "react-native-ease/uniwind";
-import { tv } from "tailwind-variants";
+import { tv, type VariantProps } from "tailwind-variants";
 import { useCSSVariable } from "uniwind";
+
+import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 
 const checkboxStyles = tv({
   slots: {
-    root: "relative min-h-12 min-w-12 justify-center",
+    root: "relative",
     content: "flex-row items-center gap-3",
-    box: "h-6 w-6 items-center justify-center rounded-full border",
-    label: "font-lexend-regular text-base",
+    box: "items-center justify-center rounded-full border",
+    label: "",
   },
   variants: {
+    size: {
+      sm: {
+        root: "items-center justify-center",
+        box: "h-[22px] w-[22px]",
+        label: "font-lexend-medium text-[15px]",
+      },
+      md: {
+        root: "min-h-12 min-w-12 justify-center",
+        box: "h-6 w-6",
+        label: "font-lexend-regular text-base",
+      },
+    },
     checked: {
       true: {
         box: "border-primary bg-primary",
         label: "text-foreground-muted line-through",
       },
       false: {
-        box: "border-border bg-transparent",
+        box: "border-foreground-muted/50 bg-transparent",
         label: "text-foreground",
       },
     },
@@ -31,10 +45,15 @@ const checkboxStyles = tv({
     },
   },
   defaultVariants: {
+    size: "md",
     checked: false,
     disabled: false,
   },
 });
+
+export type CheckboxSize = NonNullable<
+  VariantProps<typeof checkboxStyles>["size"]
+>;
 
 export type CheckboxProps = Omit<
   PressableProps,
@@ -48,16 +67,20 @@ export type CheckboxProps = Omit<
   checked: boolean;
   onCheckedChange?: (checked: boolean) => void;
   label?: string;
+  size?: CheckboxSize;
   disabled?: boolean;
   className?: string;
   labelClassName?: string;
   accessibilityLabel?: string;
 };
 
+const COMPACT_HIT_SLOP = { top: 10, right: 10, bottom: 10, left: 10 };
+
 export function Checkbox({
   checked,
   onCheckedChange,
   label,
+  size = "md",
   disabled = false,
   className,
   labelClassName,
@@ -68,11 +91,12 @@ export function Checkbox({
   ...rest
 }: CheckboxProps) {
   const [pressed, setPressed] = useState(false);
+  const reducedMotion = useReducedMotion();
   const [checkColor, mutedColor] = useCSSVariable([
     "--color-primary-foreground",
     "--color-foreground-muted",
   ]) as [string, string];
-  const styles = checkboxStyles({ checked, disabled });
+  const styles = checkboxStyles({ size, checked, disabled });
 
   const handlePressIn: NonNullable<PressableProps["onPressIn"]> = (event) => {
     setPressed(true);
@@ -85,14 +109,21 @@ export function Checkbox({
   };
 
   const iconColor = disabled ? mutedColor : checkColor;
+  const checkTransition = reducedMotion
+    ? ({ type: "none" } as const)
+    : ({ type: "timing", duration: 160, easing: "easeOut" } as const);
 
   return (
     <EaseView
       className={styles.root({ className })}
       animate={{
-        scale: pressed && !disabled ? 0.98 : 1,
+        scale: pressed && !disabled ? 0.96 : 1,
       }}
-      transition={{ type: "timing", duration: 120, easing: "easeOut" }}
+      transition={
+        reducedMotion
+          ? { type: "none" }
+          : { type: "timing", duration: 120, easing: "easeOut" }
+      }
     >
       <View
         className={styles.content()}
@@ -105,13 +136,13 @@ export function Checkbox({
             className="items-center justify-center"
             animate={{
               opacity: checked ? 1 : 0,
-              scale: checked ? 1 : 0.6,
+              scale: checked ? 1 : 0.55,
             }}
-            transition={{ type: "timing", duration: 150, easing: "easeOut" }}
+            transition={checkTransition}
           >
             <Ionicons
               name="checkmark"
-              size={14}
+              size={size === "sm" ? 13 : 14}
               color={typeof iconColor === "string" ? iconColor : undefined}
             />
           </EaseView>
@@ -128,6 +159,9 @@ export function Checkbox({
         onPress={() => onCheckedChange?.(!checked)}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
+        hitSlop={
+          size === "sm" ? (rest.hitSlop ?? COMPACT_HIT_SLOP) : rest.hitSlop
+        }
         accessible
         accessibilityRole="checkbox"
         accessibilityLabel={accessibilityLabel ?? label}

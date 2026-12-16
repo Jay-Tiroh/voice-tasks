@@ -5,15 +5,30 @@ import { tv } from "tailwind-variants";
 
 const fabStyles = tv({
   slots: {
-    base: "relative h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-full bg-background shadow-float dark:bg-surface-muted",
+    base: "relative items-center justify-center overflow-hidden rounded-full",
     icon: "items-center justify-center",
   },
   variants: {
+    tone: {
+      surface: {
+        base: "bg-background shadow-md dark:bg-surface-muted",
+      },
+      primary: {
+        base: "bg-primary shadow-lg",
+      },
+    },
+    size: {
+      sm: { base: "h-10 w-10" },
+      md: { base: "h-[52px] w-[52px]" },
+      lg: { base: "h-14 w-14" },
+    },
     disabled: {
-      true: { base: "bg-surface-muted" },
+      true: { base: "bg-surface-muted shadow-none" },
     },
   },
   defaultVariants: {
+    tone: "surface",
+    size: "md",
     disabled: false,
   },
 });
@@ -24,6 +39,8 @@ export type FabProps = Omit<
 > & {
   icon: ReactNode;
   accessibilityLabel: string;
+  tone?: "surface" | "primary";
+  size?: "sm" | "md" | "lg";
   disabled?: boolean;
   className?: string;
 };
@@ -31,6 +48,8 @@ export type FabProps = Omit<
 export function Fab({
   icon,
   accessibilityLabel,
+  tone = "surface",
+  size = "md",
   disabled = false,
   className,
   onPress,
@@ -40,7 +59,7 @@ export function Fab({
   ...rest
 }: FabProps) {
   const [pressed, setPressed] = useState(false);
-  const styles = fabStyles({ disabled });
+  const styles = fabStyles({ tone, size, disabled });
 
   const handlePressIn: NonNullable<PressableProps["onPressIn"]> = (event) => {
     setPressed(true);
@@ -56,8 +75,8 @@ export function Fab({
     <EaseView
       className={styles.base({ className })}
       animate={{
-        scale: pressed && !disabled ? 0.97 : 1,
-        opacity: pressed && !disabled ? 0.92 : 1,
+        scale: pressed && !disabled ? 0.96 : 1,
+        opacity: pressed && !disabled ? 0.94 : 1,
       }}
       transition={{ type: "timing", duration: 120, easing: "easeOut" }}
     >

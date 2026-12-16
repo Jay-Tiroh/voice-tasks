@@ -3,16 +3,47 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const toCalendarDay = (date: Date) =>
   Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
 
-export function formatTaskDate(dueAt: string, now = new Date()): string {
-  const due = new Date(dueAt);
+const getDayDiff = (date: Date, now = new Date()) =>
+  Math.round((toCalendarDay(date) - toCalendarDay(now)) / DAY_MS);
 
-  if (Number.isNaN(due.getTime())) {
-    return "";
-  }
+export function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
 
-  const diffDays = Math.round(
-    (toCalendarDay(due) - toCalendarDay(now)) / DAY_MS,
-  );
+export function isSameDay(a: Date, b: Date): boolean {
+  return getDayDiff(a, b) === 0;
+}
+
+export function getWeekDays(date: Date): Date[] {
+  const day = date.getDay();
+  const mondayOffset = day === 0 ? -6 : 1 - day;
+  const monday = startOfDay(date);
+
+  monday.setDate(monday.getDate() + mondayOffset);
+
+  return Array.from({ length: 7 }, (_, index) => {
+    const next = new Date(monday);
+
+    next.setDate(monday.getDate() + index);
+
+    return next;
+  });
+}
+
+export function formatWeekday(date: Date): string {
+  return date.toLocaleDateString("en-US", { weekday: "short" });
+}
+
+export function formatHeaderDate(date: Date): string {
+  const weekday = formatWeekday(date);
+  const day = date.getDate();
+  const month = date.toLocaleDateString("en-US", { month: "short" });
+
+  return `${weekday}, ${day} ${month}`;
+}
+
+export function formatSelectedDayLabel(date: Date, now = new Date()): string {
+  const diffDays = getDayDiff(date, now);
 
   if (diffDays === 0) {
     return "Today";
@@ -26,26 +57,76 @@ export function formatTaskDate(dueAt: string, now = new Date()): string {
     return "Yesterday";
   }
 
-  return due.toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
+  return formatHeaderDate(date);
 }
 
-export function formatTaskTime(dueAt: string): string {
+export function formatTaskDate(dueAt: string | null, now = new Date()): string {
+  if (!dueAt) {
+    return "";
+  }
+
   const due = new Date(dueAt);
 
   if (Number.isNaN(due.getTime())) {
     return "";
   }
 
-  return due.toLocaleTimeString(undefined, {
+  const diffDays = getDayDiff(due, now);
+
+  if (diffDays === 0) {
+    return "Today";
+  }
+
+  if (diffDays === 1) {
+    return "Tomorrow";
+  }
+
+  if (diffDays === -1) {
+    return "Yesterday";
+  }
+
+  return due.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function formatTaskTime(dueAt: string | null): string {
+  if (!dueAt) {
+    return "";
+  }
+
+  const due = new Date(dueAt);
+
+  if (Number.isNaN(due.getTime())) {
+    return "";
+  }
+
+  return due.toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
   });
 }
 
-export function formatTaskSchedule(dueAt: string): string {
+export function formatTaskSchedule(dueAt: string | null): string {
   return `${formatTaskDate(dueAt)} · ${formatTaskTime(dueAt)}`;
+}
+
+export function isTaskOverdue(
+  dueAt: string | null,
+  done = false,
+  now = new Date(),
+): boolean {
+  if (!dueAt || done) {
+    return false;
+  }
+
+  const due = new Date(dueAt);
+
+  if (Number.isNaN(due.getTime())) {
+    return false;
+  }
+
+  return getDayDiff(due, now) < 0;
 }

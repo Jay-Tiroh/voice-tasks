@@ -22,38 +22,40 @@
     :root {
         @variant light {
             --color-background: #ffffff;
-            --color-surface: #f8f6f7;
-            --color-surface-muted: #efedf0;
-            --color-foreground: #26262b;
-            --color-foreground-muted: #74747e;
-            --color-placeholder: #b4b4bc;
-            --color-border: #efedf0;
-            --color-primary: #5566f6;
+            --color-surface: #f6f6f4;
+            --color-surface-muted: #ecece8;
+            --color-foreground: #1f2421;
+            --color-foreground-muted: #8a928e;
+            --color-placeholder: #a9b0ad;
+            --color-border: #e7e8e5;
+            --color-primary: #0f766e;
             --color-primary-foreground: #ffffff;
-            --color-primary-soft: #e6e9fd;
-            --color-header-glow: #fbefcf;
-            --color-header-tint: #cbdaf2;
+            --color-primary-soft: #e3f2ef;
+            --color-header-glow: #ffd9b8;
+            --color-header-tint: #cdebdd;
+            --color-late: #c2553b;
             --color-success: #2f855a;
-            --color-priority-high: #c0392b;
+            --color-priority-high: #c2553b;
             --color-priority-medium: #3b6fd9;
             --color-priority-low: #6b7280;
         }
 
         @variant dark {
-            --color-background: #0f1014;
-            --color-surface: #1a1b21;
-            --color-surface-muted: #24262e;
-            --color-foreground: #f4f4f6;
-            --color-foreground-muted: #a2a3ad;
-            --color-placeholder: #696b76;
-            --color-border: #2a2c35;
-            --color-primary: #7c8aff;
-            --color-primary-foreground: #0f1014;
-            --color-primary-soft: #232847;
-            --color-header-glow: #2a2519;
-            --color-header-tint: #171d33;
+            --color-background: #101312;
+            --color-surface: #1a1f1d;
+            --color-surface-muted: #242a27;
+            --color-foreground: #f2f5f3;
+            --color-foreground-muted: #98a29d;
+            --color-placeholder: #6f7974;
+            --color-border: #2b322f;
+            --color-primary: #12857c;
+            --color-primary-foreground: #ffffff;
+            --color-primary-soft: #17352f;
+            --color-header-glow: #4a2f1e;
+            --color-header-tint: #1c3a31;
+            --color-late: #f08a6f;
             --color-success: #6dd3a3;
-            --color-priority-high: #f08a8a;
+            --color-priority-high: #f08a6f;
             --color-priority-medium: #8faef5;
             --color-priority-low: #a2a3ad;
         }

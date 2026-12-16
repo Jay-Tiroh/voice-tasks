@@ -9,7 +9,8 @@ import {
 import { EaseView } from "react-native-ease/uniwind";
 import { tv } from "tailwind-variants";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant =
+  "primary" | "secondary" | "ghost" | "danger" | "surface";
 
 export type ButtonSize = "sm" | "md" | "lg";
 
@@ -38,6 +39,10 @@ const buttonStyles = tv({
       danger: {
         base: "bg-priority-high/10 shadow-sm",
         label: "text-priority-high",
+      },
+      surface: {
+        base: "bg-surface shadow-sm",
+        label: "text-foreground",
       },
     },
     size: {

@@ -6,6 +6,7 @@ const appTextStyles = tv({
   variants: {
     variant: {
       display: "font-lexend-bold text-4xl leading-tight tracking-tight",
+      hero: "font-lexend-bold text-[32px] leading-tight tracking-tight",
       title: "font-lexend-semibold text-2xl leading-tight tracking-tight",
       heading: "font-lexend-semibold text-lg leading-snug",
       body: "font-lexend-regular text-base leading-relaxed",
@@ -17,6 +18,7 @@ const appTextStyles = tv({
       muted: "text-foreground-muted",
       primary: "text-primary",
       danger: "text-priority-high",
+      late: "text-late",
     },
   },
   defaultVariants: {
