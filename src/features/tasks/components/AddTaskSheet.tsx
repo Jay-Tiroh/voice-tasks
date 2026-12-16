@@ -13,7 +13,7 @@ import {
   useState,
   type ComponentRef,
 } from "react";
-import { BackHandler, View } from "react-native";
+import { BackHandler, Keyboard, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 
@@ -33,7 +33,10 @@ export function AddTaskSheet({
   onSubmit,
 }: AddTaskSheetProps) {
   const [title, setTitle] = useState("");
+  const [keyboardOverlap, setKeyboardOverlap] = useState(0);
   const sheetRef = useRef<ComponentRef<typeof BottomSheetModal>>(null);
+  const contentRef = useRef<ComponentRef<typeof View>>(null);
+  const keyboardVisibleRef = useRef(false);
   const insets = useSafeAreaInsets();
   const [foreground, placeholder, primary, background, border] = useCSSVariable(
     [
@@ -53,6 +56,7 @@ export function AddTaskSheet({
 
   useEffect(() => {
     if (!visible) {
+      keyboardVisibleRef.current = false;
       return;
     }
 
@@ -67,8 +71,52 @@ export function AddTaskSheet({
     return () => subscription.remove();
   }, [visible]);
 
+  useEffect(() => {
+    if (!visible || Platform.OS !== "android") {
+      return;
+    }
+
+    const measureOverlap = (keyboardTop: number) => {
+      const node = contentRef.current;
+
+      if (!node) {
+        return;
+      }
+
+      node.measureInWindow((_x, y, _width, height) => {
+        const overlap = Math.max(0, y + height - keyboardTop);
+
+        setKeyboardOverlap(overlap > 0 ? overlap + 12 : 0);
+      });
+    };
+
+    const showSubscription = Keyboard.addListener(
+      "keyboardDidShow",
+      (event) => {
+        if (keyboardVisibleRef.current) {
+          return;
+        }
+
+        keyboardVisibleRef.current = true;
+        const keyboardTop = event.endCoordinates.screenY;
+
+        requestAnimationFrame(() => measureOverlap(keyboardTop));
+      },
+    );
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
+      keyboardVisibleRef.current = false;
+      setKeyboardOverlap(0);
+    });
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, [visible]);
+
   const handleDismiss = () => {
     setTitle("");
+    setKeyboardOverlap(0);
     onClose();
   };
 
@@ -115,63 +163,62 @@ export function AddTaskSheet({
       handleIndicatorStyle={{ backgroundColor: border }}
     >
       <BottomSheetView>
-        <View
-          className="gap-4 px-5 pt-2"
-          style={{ paddingBottom: insets.bottom + 20 }}
-        >
-          <View className="flex-row items-center justify-between">
-            <AppText variant="heading">Add task</AppText>
-            <IconButton
-              variant="ghost"
-              accessibilityLabel="Close add task sheet"
-              onPress={() => sheetRef.current?.dismiss()}
-              icon={<X size={18} color={foreground} weight="bold" />}
-            />
-          </View>
-
-          <View className="gap-1.5">
-            <AppText variant="label">Task title</AppText>
-            <View className="flex-row items-center gap-2 rounded-2xl border border-border bg-surface px-3.5">
-              <BottomSheetTextInput
-                autoFocus
-                placeholder="What needs doing?"
-                placeholderTextColor={placeholder}
-                selectionColor={primary}
-                cursorColor={primary}
-                value={title}
-                onChangeText={setTitle}
-                returnKeyType="done"
-                onSubmitEditing={handleSubmit}
-                accessibilityLabel="Task title"
-                style={{
-                  flex: 1,
-                  paddingVertical: 12,
-                  fontFamily: "Lexend-Regular",
-                  fontSize: 16,
-                  color: foreground,
-                }}
+        <View style={{ paddingBottom: insets.bottom + 20 + keyboardOverlap }}>
+          <View ref={contentRef} className="gap-4 px-5 pt-2">
+            <View className="flex-row items-center justify-between">
+              <AppText variant="heading">Add task</AppText>
+              <IconButton
+                variant="ghost"
+                accessibilityLabel="Close add task sheet"
+                onPress={() => sheetRef.current?.dismiss()}
+                icon={<X size={18} color={foreground} weight="bold" />}
               />
             </View>
-            <AppText variant="caption" tone="muted">
-              Added to {dueLabel}
-            </AppText>
-          </View>
 
-          <View className="flex-row gap-3">
-            <Button
-              variant="secondary"
-              className="flex-1"
-              onPress={() => sheetRef.current?.dismiss()}
-            >
-              Cancel
-            </Button>
-            <Button
-              className="flex-1"
-              disabled={!title.trim()}
-              onPress={handleSubmit}
-            >
-              Save
-            </Button>
+            <View className="gap-1.5">
+              <AppText variant="label">Task title</AppText>
+              <View className="flex-row items-center gap-2 rounded-2xl border border-border bg-surface px-3.5">
+                <BottomSheetTextInput
+                  autoFocus
+                  placeholder="What needs doing?"
+                  placeholderTextColor={placeholder}
+                  selectionColor={primary}
+                  cursorColor={primary}
+                  value={title}
+                  onChangeText={setTitle}
+                  returnKeyType="done"
+                  onSubmitEditing={handleSubmit}
+                  accessibilityLabel="Task title"
+                  style={{
+                    flex: 1,
+                    paddingVertical: 12,
+                    fontFamily: "Lexend-Regular",
+                    fontSize: 16,
+                    color: foreground,
+                  }}
+                />
+              </View>
+              <AppText variant="caption" tone="muted">
+                Added to {dueLabel}
+              </AppText>
+            </View>
+
+            <View className="flex-row gap-3">
+              <Button
+                variant="secondary"
+                className="flex-1"
+                onPress={() => sheetRef.current?.dismiss()}
+              >
+                Cancel
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={!title.trim()}
+                onPress={handleSubmit}
+              >
+                Save
+              </Button>
+            </View>
           </View>
         </View>
       </BottomSheetView>

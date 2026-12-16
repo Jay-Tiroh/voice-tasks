@@ -83,61 +83,64 @@ function TabBarItem({
       <Pressable
         onPress={onPress}
         onLongPress={onLongPress}
+        android_ripple={{ color: "transparent" }}
         testID={testID}
         accessible
         accessibilityRole="tab"
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ selected: focused }}
-        className={styles.tab()}
+        style={{ opacity: 1 }}
       >
-        <EaseView
-          className={styles.pillTint()}
-          animate={{
-            backgroundColor: focused ? primarySoftColor : "transparent",
-          }}
-          transition={colorTransition}
-        />
+        <View className={styles.tab()}>
+          <EaseView
+            className={styles.pillTint()}
+            animate={{
+              backgroundColor: focused ? primarySoftColor : "transparent",
+            }}
+            transition={colorTransition}
+          />
 
-        <View
-          className={styles.content()}
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <View className={styles.iconSlot()}>
-            <EaseView
-              className={styles.iconLayer()}
-              animate={{
-                opacity: focused ? 1 : 0,
-                translateY: focused ? 0 : 1,
-              }}
-              transition={iconTransition}
-            >
-              {renderIcon(true, primaryColor)}
-            </EaseView>
-            <EaseView
-              className={styles.iconLayer()}
-              animate={{
-                opacity: focused ? 0 : 1,
-                translateY: focused ? -1 : 0,
-              }}
-              transition={iconTransition}
-            >
-              {renderIcon(false, mutedColor)}
-            </EaseView>
+          <View
+            className={styles.content()}
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View className={styles.iconSlot()}>
+              <EaseView
+                className={styles.iconLayer()}
+                animate={{
+                  opacity: focused ? 1 : 0,
+                  translateY: focused ? 0 : 1,
+                }}
+                transition={iconTransition}
+              >
+                {renderIcon(true, primaryColor)}
+              </EaseView>
+              <EaseView
+                className={styles.iconLayer()}
+                animate={{
+                  opacity: focused ? 0 : 1,
+                  translateY: focused ? -1 : 0,
+                }}
+                transition={iconTransition}
+              >
+                {renderIcon(false, mutedColor)}
+              </EaseView>
+            </View>
+
+            {focused ? (
+              <EaseView
+                initialAnimate={{ opacity: 0, translateX: -5 }}
+                animate={{ opacity: 1, translateX: 0 }}
+                transition={iconTransition}
+              >
+                <AppText variant="label" numberOfLines={1}>
+                  {label}
+                </AppText>
+              </EaseView>
+            ) : null}
           </View>
-
-          {focused ? (
-            <EaseView
-              initialAnimate={{ opacity: 0, translateX: -5 }}
-              animate={{ opacity: 1, translateX: 0 }}
-              transition={iconTransition}
-            >
-              <AppText variant="label" numberOfLines={1}>
-                {label}
-              </AppText>
-            </EaseView>
-          ) : null}
         </View>
       </Pressable>
     </Animated.View>
