@@ -1,2 +1,41 @@
 @import "tailwindcss";
 @import "uniwind";
+
+/*
+ * Semantic, role-based color tokens. Every theme variant must define the same
+ * set of variables. To add another palette, declare a new @variant block here
+ * and register its name in `extraThemes` in metro.config.js (see README.md).
+ */
+@layer theme {
+    :root {
+        @variant light {
+            --color-background: #f8f8fc;
+            --color-surface: #ffffff;
+            --color-surface-muted: #efeff6;
+            --color-foreground: #18181b;
+            --color-foreground-muted: #63636e;
+            --color-border: #e4e4ec;
+            --color-primary: #4f46e5;
+            --color-primary-foreground: #ffffff;
+            --color-success: #15803d;
+            --color-priority-high: #dc2626;
+            --color-priority-medium: #b45309;
+            --color-priority-low: #6b7280;
+        }
+
+        @variant dark {
+            --color-background: #0f0f14;
+            --color-surface: #1a1a22;
+            --color-surface-muted: #24242f;
+            --color-foreground: #f4f4f5;
+            --color-foreground-muted: #a1a1aa;
+            --color-border: #2e2e3a;
+            --color-primary: #818cf8;
+            --color-primary-foreground: #0f0f14;
+            --color-success: #4ade80;
+            --color-priority-high: #f87171;
+            --color-priority-medium: #fbbf24;
+            --color-priority-low: #9ca3af;
+        }
+    }
+}

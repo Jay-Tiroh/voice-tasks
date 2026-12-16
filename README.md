@@ -2,6 +2,32 @@
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+## Theming
+
+Semantic color tokens live in `src/global.css` as `--color-*` variables with
+matching `@variant light` and `@variant dark` blocks. Use them through classes
+such as `bg-background`, `text-foreground-muted`, or `border-border`.
+
+The theme preference (`system`, `light`, or `dark`) is stored in MMKV by a
+Zustand store in `src/lib/theme/`. Use `useThemePreference()` to read or change
+it; the saved preference is restored before the first screen renders.
+
+### Adding another palette
+
+1. Add a `@variant <name> { ... }` block inside `@layer theme` in
+   `src/global.css` that defines every token from `light`/`dark`.
+2. Register the name in `extraThemes` in `metro.config.js` (exclude `light` and
+   `dark`, which are built in):
+
+   ```js
+   module.exports = withUniwindConfig(config, {
+     cssEntryFile: "./src/global.css",
+     extraThemes: ["<name>"],
+   });
+   ```
+
+3. Restart Metro, then apply it with `Uniwind.setTheme("<name>")`.
+
 ## Get started
 
 1. Install dependencies
