@@ -19,6 +19,7 @@ const parseTaskPhrase = (phrase: string): TaskDraft => {
     return {
       title: trimmed || "New task",
       dueAt: new Date(now.getTime() + 60 * 60 * 1000).toISOString(),
+      hasTime: true,
     };
   }
 
@@ -41,6 +42,7 @@ const parseTaskPhrase = (phrase: string): TaskDraft => {
   return {
     title: title || "New task",
     dueAt: dueDate.toISOString(),
+    hasTime: true,
   };
 };
 

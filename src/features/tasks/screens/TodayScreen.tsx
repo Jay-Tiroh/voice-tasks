@@ -20,6 +20,7 @@ import { RecordTaskModal } from "../components/RecordTaskModal";
 import { TaskListItem } from "../components/TaskListItem";
 import { WeekStrip } from "../components/WeekStrip";
 import { useTasksStore } from "../store/tasks.store";
+import type { TaskDraft } from "../types/task.types";
 import {
   formatHeaderDate,
   formatSelectedDayLabel,
@@ -92,11 +93,8 @@ export function TodayScreen() {
     : `Nothing for ${selectedDayLabel}. Hold the mic and say it.`;
   const handleSearchPress = () => undefined;
 
-  const handleAddTask = (title: string) => {
-    const dueDate = new Date(selectedDate);
-
-    dueDate.setHours(9, 0, 0, 0);
-    addTask({ title, dueAt: dueDate.toISOString() });
+  const handleAddTask = (draft: TaskDraft) => {
+    addTask(draft);
   };
 
   return (
@@ -197,7 +195,6 @@ export function TodayScreen() {
 
       <AddTaskSheet
         visible={addSheetVisible}
-        dueLabel={selectedDayLabel}
         onClose={() => setAddSheetVisible(false)}
         onSubmit={handleAddTask}
       />

@@ -7,7 +7,7 @@ export {
 } from "./Button";
 export { Card, type CardProps } from "./Card";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
-export { Chip, type ChipProps } from "./Chip";
+export { Chip, type ChipProps, type ChipSize } from "./Chip";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { Fab, type FabProps } from "./Fab";
 export { HeaderBackdrop, type HeaderBackdropProps } from "./HeaderBackdrop";

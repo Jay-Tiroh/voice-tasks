@@ -19,6 +19,7 @@ export const useTasksStore = create<TasksState>((set, get) => ({
       id: createTaskId(),
       title: draft.title,
       dueAt: draft.dueAt,
+      hasTime: draft.dueAt !== null && draft.hasTime,
       done: false,
       createdAt: new Date().toISOString(),
     };

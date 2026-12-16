@@ -18,7 +18,9 @@ export function TaskListItem({
     ? "Done"
     : overdue
       ? formatTaskDate(task.dueAt) || "Overdue"
-      : formatTaskTime(task.dueAt);
+      : task.hasTime
+        ? formatTaskTime(task.dueAt)
+        : "";
 
   return (
     <TaskRow

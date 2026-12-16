@@ -10,6 +10,49 @@ export function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+export function startOfMonth(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+export function addDays(date: Date, days: number): Date {
+  const next = startOfDay(date);
+
+  next.setDate(next.getDate() + days);
+
+  return next;
+}
+
+export function combineDateAndTime(
+  date: Date,
+  hour: number,
+  minute: number,
+): Date {
+  const next = startOfDay(date);
+
+  next.setHours(hour, minute, 0, 0);
+
+  return next;
+}
+
+export function getNextFullHour(now = new Date()): {
+  hour: number;
+  minute: number;
+} {
+  const next = new Date(now);
+
+  next.setMinutes(0, 0, 0);
+  next.setHours(next.getHours() + 1);
+
+  return { hour: next.getHours(), minute: 0 };
+}
+
+export function formatTimeValue(hour: number, minute: number): string {
+  const hour12 = hour % 12 || 12;
+  const meridiem = hour < 12 ? "AM" : "PM";
+
+  return `${hour12}:${String(minute).padStart(2, "0")} ${meridiem}`;
+}
+
 export function isSameDay(a: Date, b: Date): boolean {
   return getDayDiff(a, b) === 0;
 }

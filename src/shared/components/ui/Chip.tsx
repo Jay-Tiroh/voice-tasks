@@ -1,14 +1,23 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View, type PressableProps } from "react-native";
 import { EaseView } from "react-native-ease/uniwind";
-import { tv } from "tailwind-variants";
+import { tv, type VariantProps } from "tailwind-variants";
 
 const chipStyles = tv({
   slots: {
-    base: "relative min-h-12 flex-row items-center justify-center rounded-full px-4 shadow-sm",
+    base: "relative flex-row items-center justify-center rounded-full shadow-sm",
     label: "font-lexend-medium text-sm",
   },
   variants: {
+    size: {
+      sm: {
+        base: "h-10 px-3.5",
+        label: "text-[13px]",
+      },
+      md: {
+        base: "min-h-12 px-4",
+      },
+    },
     selected: {
       true: {
         base: "bg-primary shadow-sm",
@@ -27,10 +36,13 @@ const chipStyles = tv({
     },
   },
   defaultVariants: {
+    size: "md",
     selected: false,
     disabled: false,
   },
 });
+
+export type ChipSize = NonNullable<VariantProps<typeof chipStyles>["size"]>;
 
 export type ChipProps = Omit<
   PressableProps,
@@ -41,6 +53,7 @@ export type ChipProps = Omit<
   onPress?: () => void;
   onSelectedChange?: (selected: boolean) => void;
   disabled?: boolean;
+  size?: ChipSize;
   className?: string;
   labelClassName?: string;
 };
@@ -51,6 +64,7 @@ export function Chip({
   onPress,
   onSelectedChange,
   disabled = false,
+  size = "md",
   className,
   labelClassName,
   onPressIn,
@@ -60,7 +74,7 @@ export function Chip({
   ...rest
 }: ChipProps) {
   const [pressed, setPressed] = useState(false);
-  const styles = chipStyles({ selected, disabled });
+  const styles = chipStyles({ size, selected, disabled });
 
   const handlePressIn: NonNullable<PressableProps["onPressIn"]> = (event) => {
     setPressed(true);
