@@ -1,8 +1,12 @@
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { Tabs } from "expo-router/js-tabs";
-import { Notebook, SlidersHorizontal, SunHorizon } from "phosphor-react-native";
 import type { ColorValue } from "react-native";
 
+import {
+  Home2Icon,
+  NotesIcon,
+  SettingsIcon,
+} from "@/shared/components/icons/SolarIcons";
 import { TabBar } from "@/shared/components/ui";
 
 type TabIconProps = {
@@ -11,11 +15,17 @@ type TabIconProps = {
   size: number;
 };
 
+const getIconColor = (color: ColorValue) =>
+  typeof color === "string" ? color : "#000000";
+
+const getIconVariant = (focused: boolean) =>
+  focused ? "bold-duotone" : "linear";
+
 function TodayTabIcon({ focused, color, size }: TabIconProps) {
   return (
-    <SunHorizon
-      weight={focused ? "duotone" : "regular"}
-      color={typeof color === "string" ? color : undefined}
+    <Home2Icon
+      variant={getIconVariant(focused)}
+      color={getIconColor(color)}
       size={size}
     />
   );
@@ -23,9 +33,9 @@ function TodayTabIcon({ focused, color, size }: TabIconProps) {
 
 function NotesTabIcon({ focused, color, size }: TabIconProps) {
   return (
-    <Notebook
-      weight={focused ? "duotone" : "regular"}
-      color={typeof color === "string" ? color : undefined}
+    <NotesIcon
+      variant={getIconVariant(focused)}
+      color={getIconColor(color)}
       size={size}
     />
   );
@@ -33,9 +43,9 @@ function NotesTabIcon({ focused, color, size }: TabIconProps) {
 
 function SettingsTabIcon({ focused, color, size }: TabIconProps) {
   return (
-    <SlidersHorizontal
-      weight={focused ? "duotone" : "regular"}
-      color={typeof color === "string" ? color : undefined}
+    <SettingsIcon
+      variant={getIconVariant(focused)}
+      color={getIconColor(color)}
       size={size}
     />
   );
