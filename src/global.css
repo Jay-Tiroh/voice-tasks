@@ -1,6 +1,13 @@
 @import "tailwindcss";
 @import "uniwind";
 
+@theme {
+    --font-lexend-regular: "Lexend-Regular";
+    --font-lexend-medium: "Lexend-Medium";
+    --font-lexend-semibold: "Lexend-SemiBold";
+    --font-lexend-bold: "Lexend-Bold";
+}
+
 /*
  * Semantic, role-based color tokens. Every theme variant must define the same
  * set of variables. To add another palette, declare a new @variant block here

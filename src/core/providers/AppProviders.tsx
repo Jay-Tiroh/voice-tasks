@@ -1,3 +1,4 @@
+import { useFonts } from "expo-font";
 import { ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
@@ -14,11 +15,21 @@ type AppProvidersProps = {
 };
 
 export function AppProviders({ children }: AppProvidersProps) {
+  const [fontsLoaded, fontError] = useFonts({
+    "Lexend-Regular": require("../../assets/fonts/Lexend-Regular.ttf"),
+    "Lexend-Medium": require("../../assets/fonts/Lexend-Medium.ttf"),
+    "Lexend-SemiBold": require("../../assets/fonts/Lexend-SemiBold.ttf"),
+    "Lexend-Bold": require("../../assets/fonts/Lexend-Bold.ttf"),
+  });
   const navigationTheme = useNavigationTheme();
 
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(navigationTheme.colors.background);
   }, [navigationTheme.colors.background]);
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
 
   return (
     <ThemeProvider value={navigationTheme}>
