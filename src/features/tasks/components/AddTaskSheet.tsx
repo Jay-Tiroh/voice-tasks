@@ -48,8 +48,6 @@ export function AddTaskSheet({
   useEffect(() => {
     if (visible) {
       sheetRef.current?.present();
-    } else {
-      sheetRef.current?.dismiss();
     }
   }, [visible]);
 

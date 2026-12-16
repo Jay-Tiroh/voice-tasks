@@ -1,5 +1,5 @@
 import { CaretRight } from "phosphor-react-native";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { EaseView } from "react-native-ease/uniwind";
 import { tv } from "tailwind-variants";
@@ -9,6 +9,8 @@ import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 
 import type { Task } from "../types/task.types";
 import { TaskListItem } from "./TaskListItem";
+
+const ANIMATION_DURATION = 180;
 
 const inboxStyles = tv({
   slots: {
@@ -28,18 +30,59 @@ export type InboxSectionProps = {
 
 export function InboxSection({ tasks, onToggleTask }: InboxSectionProps) {
   const [expanded, setExpanded] = useState(false);
+  const [contentMounted, setContentMounted] = useState(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reducedMotion = useReducedMotion();
   const styles = inboxStyles();
   const [mutedColor] = useCSSVariable(["--color-foreground-muted"]) as [string];
 
-  const chevronTransition = reducedMotion
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const handleToggle = () => {
+    clearCloseTimer();
+
+    if (expanded) {
+      setExpanded(false);
+
+      if (reducedMotion) {
+        setContentMounted(false);
+      } else {
+        closeTimerRef.current = setTimeout(() => {
+          closeTimerRef.current = null;
+          setContentMounted(false);
+        }, ANIMATION_DURATION);
+      }
+    } else {
+      setContentMounted(true);
+      setExpanded(true);
+    }
+  };
+
+  const transition = reducedMotion
     ? ({ type: "none" } as const)
-    : ({ type: "timing", duration: 180, easing: "easeOut" } as const);
+    : ({
+        type: "timing",
+        duration: ANIMATION_DURATION,
+        easing: "easeOut",
+      } as const);
 
   return (
     <View className={styles.root()}>
       <Pressable
-        onPress={() => setExpanded((value) => !value)}
+        onPress={handleToggle}
         accessible
         accessibilityRole="button"
         accessibilityLabel={`Inbox, ${tasks.length} undated ${
@@ -53,22 +96,24 @@ export function InboxSection({ tasks, onToggleTask }: InboxSectionProps) {
         <EaseView
           className={styles.chevron()}
           animate={{ rotate: expanded ? 90 : 0 }}
-          transition={chevronTransition}
+          transition={transition}
         >
           <CaretRight size={16} color={mutedColor} weight="bold" />
         </EaseView>
       </Pressable>
 
-      {expanded && tasks.length > 0 ? (
+      {contentMounted && tasks.length > 0 ? (
         <EaseView
           className={styles.tasks()}
           initialAnimate={{ opacity: 0, translateY: -6 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={
-            reducedMotion
-              ? { type: "none" }
-              : { type: "timing", duration: 180, easing: "easeOut" }
-          }
+          animate={{
+            opacity: expanded ? 1 : 0,
+            translateY: expanded ? 0 : -6,
+          }}
+          transition={transition}
+          pointerEvents={expanded ? "auto" : "none"}
+          accessibilityElementsHidden={!expanded}
+          importantForAccessibility={expanded ? "auto" : "no-hide-descendants"}
         >
           {tasks.map((task) => (
             <TaskListItem

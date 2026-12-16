@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { Microphone, TextAa, X } from "phosphor-react-native";
+import { Keyboard, Microphone, Plus } from "phosphor-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Pressable, View } from "react-native";
 import { EaseView } from "react-native-ease/uniwind";
@@ -17,8 +17,7 @@ const captureFabStyles = tv({
     menu: "mb-3 items-end gap-2",
     option:
       "h-11 flex-row items-center gap-2 rounded-full bg-surface px-4 shadow-md",
-    fabIcon: "relative h-6 w-6 items-center justify-center",
-    iconLayer: "absolute inset-0 items-center justify-center",
+    fabIcon: "h-6 w-6 items-center justify-center",
   },
 });
 
@@ -37,30 +36,13 @@ function CaptureFabIcon({
     : ({ type: "timing", duration: 200, easing: "easeOut" } as const);
 
   return (
-    <View className={styles.fabIcon()}>
-      <EaseView
-        className={styles.iconLayer()}
-        animate={{
-          opacity: open ? 0 : 1,
-          rotate: open ? -90 : 0,
-          scale: open ? 0.6 : 1,
-        }}
-        transition={transition}
-      >
-        <Microphone size={24} color={color} weight="fill" />
-      </EaseView>
-      <EaseView
-        className={styles.iconLayer()}
-        animate={{
-          opacity: open ? 1 : 0,
-          rotate: open ? 0 : 90,
-          scale: open ? 1 : 0.6,
-        }}
-        transition={transition}
-      >
-        <X size={24} color={color} weight="bold" />
-      </EaseView>
-    </View>
+    <EaseView
+      className={styles.fabIcon()}
+      animate={{ rotate: open ? 45 : 0 }}
+      transition={transition}
+    >
+      <Plus size={24} color={color} weight="bold" />
+    </EaseView>
   );
 }
 
@@ -193,7 +175,7 @@ export function CaptureFab({ onRecord, onType }: CaptureFabProps) {
             accessibilityLabel="Type a task"
             className={styles.option()}
           >
-            <TextAa size={18} color={primary} weight="bold" />
+            <Keyboard size={18} color={primary} weight="bold" />
             <AppText variant="label">Type</AppText>
           </Pressable>
         </EaseView>

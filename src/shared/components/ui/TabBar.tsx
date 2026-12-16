@@ -1,11 +1,8 @@
 import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { EaseView } from "react-native-ease/uniwind";
-import Animated, {
-  Easing,
-  LinearTransition,
-} from "react-native-reanimated";
+import Animated, { Easing, LinearTransition } from "react-native-reanimated";
 import { tv } from "tailwind-variants";
 import { useCSSVariable } from "uniwind";
 
@@ -23,8 +20,7 @@ const TAB_LAYOUT_TRANSITION = LinearTransition.duration(220).easing(
 const tabBarStyles = tv({
   slots: {
     root: "absolute inset-x-0 bottom-0 z-10 items-center",
-    pill:
-      "flex-row items-center gap-2 rounded-full bg-surface p-1.5 shadow-lg",
+    pill: "flex-row items-center gap-2 rounded-full bg-surface p-1.5 shadow-lg",
     tab: "relative h-12 flex-row items-center justify-center rounded-full",
     pillTint: "absolute inset-0 rounded-full",
     content: "flex-row items-center justify-center gap-2",
@@ -73,7 +69,6 @@ function TabBarItem({
   primarySoftColor,
   reducedMotion,
 }: TabBarItemProps) {
-  const [pressed, setPressed] = useState(false);
   const styles = tabBarStyles({ focused });
   const layout = reducedMotion ? undefined : TAB_LAYOUT_TRANSITION;
   const colorTransition = reducedMotion
@@ -82,17 +77,12 @@ function TabBarItem({
   const iconTransition = reducedMotion
     ? ({ type: "none" } as const)
     : ({ type: "timing", duration: 180, easing: "easeOut" } as const);
-  const pressTransition = reducedMotion
-    ? ({ type: "none" } as const)
-    : ({ type: "timing", duration: 120, easing: "easeOut" } as const);
 
   return (
     <Animated.View layout={layout}>
       <Pressable
         onPress={onPress}
         onLongPress={onLongPress}
-        onPressIn={() => setPressed(true)}
-        onPressOut={() => setPressed(false)}
         testID={testID}
         accessible
         accessibilityRole="tab"
@@ -108,10 +98,8 @@ function TabBarItem({
           transition={colorTransition}
         />
 
-        <EaseView
+        <View
           className={styles.content()}
-          animate={{ opacity: pressed ? 0.85 : 1 }}
-          transition={pressTransition}
           accessible={false}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
@@ -150,7 +138,7 @@ function TabBarItem({
               </AppText>
             </EaseView>
           ) : null}
-        </EaseView>
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -194,8 +182,7 @@ export function TabBar({
               : typeof options.title === "string"
                 ? options.title
                 : route.name;
-          const accessibilityLabel =
-            options.tabBarAccessibilityLabel ?? label;
+          const accessibilityLabel = options.tabBarAccessibilityLabel ?? label;
 
           const handlePress = () => {
             const event = emitter.emit({
