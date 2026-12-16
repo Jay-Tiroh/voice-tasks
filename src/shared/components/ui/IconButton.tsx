@@ -8,76 +8,52 @@ import {
 import { EaseView } from "react-native-ease/uniwind";
 import { tv } from "tailwind-variants";
 
-import type { ButtonSize, ButtonVariant } from "./Button";
+import type { ButtonVariant } from "./Button";
 
 const iconButtonStyles = tv({
   slots: {
-    base: "relative items-center justify-center overflow-hidden rounded-full border-2",
+    base: "relative h-9 w-9 items-center justify-center overflow-hidden rounded-full",
     icon: "items-center justify-center",
     spinner: "absolute inset-0 items-center justify-center",
   },
   variants: {
     variant: {
-      primary: { base: "border-primary bg-primary" },
-      secondary: { base: "border-border bg-surface-muted" },
-      outline: { base: "border-border bg-transparent" },
-      ghost: { base: "border-transparent bg-transparent" },
-      danger: { base: "border-priority-high bg-priority-high" },
-    },
-    size: {
-      sm: { base: "h-12 w-12" },
-      md: { base: "h-[52px] w-[52px]" },
-      lg: { base: "h-14 w-14" },
+      primary: { base: "bg-primary shadow-sm" },
+      secondary: { base: "bg-primary-soft shadow-sm" },
+      ghost: { base: "bg-transparent shadow-none" },
+      danger: { base: "bg-priority-high/10 shadow-sm" },
     },
     active: {
-      true: {},
+      true: { base: "bg-primary-soft shadow-sm" },
+    },
+    disabled: {
+      true: { base: "bg-surface-muted shadow-none" },
     },
   },
-  compoundVariants: [
-    {
-      variant: "primary",
-      active: true,
-      class: { base: "border-primary-foreground" },
-    },
-    {
-      variant: "secondary",
-      active: true,
-      class: { base: "border-primary bg-primary" },
-    },
-    {
-      variant: "outline",
-      active: true,
-      class: { base: "border-primary bg-primary" },
-    },
-    {
-      variant: "ghost",
-      active: true,
-      class: { base: "bg-surface-muted" },
-    },
-    {
-      variant: "danger",
-      active: true,
-      class: { base: "border-primary-foreground" },
-    },
-  ],
   defaultVariants: {
     variant: "primary",
-    size: "md",
     active: false,
+    disabled: false,
   },
 });
 
-function getSpinnerColorClassName(variant: ButtonVariant, active: boolean) {
-  if (variant === "primary" || variant === "danger") {
+function getSpinnerColorClassName(variant: ButtonVariant, disabled: boolean) {
+  if (disabled) {
+    return "accent-foreground-muted";
+  }
+
+  if (variant === "primary") {
     return "accent-primary-foreground";
   }
 
-  if ((variant === "secondary" || variant === "outline") && active) {
-    return "accent-primary-foreground";
+  if (variant === "danger") {
+    return "accent-priority-high";
   }
 
-  return "accent-primary";
+  return "accent-foreground";
 }
+
+const DEFAULT_HIT_SLOP = { top: 6, right: 6, bottom: 6, left: 6 };
 
 export type IconButtonProps = Omit<
   PressableProps,
@@ -86,7 +62,6 @@ export type IconButtonProps = Omit<
   icon: ReactNode;
   accessibilityLabel: string;
   variant?: ButtonVariant;
-  size?: ButtonSize;
   active?: boolean;
   loading?: boolean;
   disabled?: boolean;
@@ -97,7 +72,6 @@ export function IconButton({
   icon,
   accessibilityLabel,
   variant = "primary",
-  size = "md",
   active = false,
   loading = false,
   disabled = false,
@@ -105,6 +79,7 @@ export function IconButton({
   onPress,
   onPressIn,
   onPressOut,
+  hitSlop,
   accessibilityState,
   ...rest
 }: IconButtonProps) {
@@ -112,8 +87,8 @@ export function IconButton({
   const isDisabled = disabled || loading;
   const styles = iconButtonStyles({
     variant,
-    size,
     active,
+    disabled: isDisabled,
   });
 
   const handlePressIn: NonNullable<PressableProps["onPressIn"]> = (event) => {
@@ -126,14 +101,14 @@ export function IconButton({
     onPressOut?.(event);
   };
 
-  const spinnerColorClassName = getSpinnerColorClassName(variant, active);
+  const spinnerColorClassName = getSpinnerColorClassName(variant, disabled);
 
   return (
     <EaseView
       className={styles.base({ className })}
       animate={{
-        scale: pressed && !isDisabled ? 0.94 : 1,
-        opacity: isDisabled ? 0.5 : pressed ? 0.9 : 1,
+        scale: pressed && !isDisabled ? 0.97 : 1,
+        opacity: pressed && !isDisabled ? 0.92 : 1,
       }}
       transition={{ type: "timing", duration: 120, easing: "easeOut" }}
     >
@@ -166,6 +141,7 @@ export function IconButton({
         onPress={onPress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
+        hitSlop={hitSlop ?? DEFAULT_HIT_SLOP}
         accessible
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}

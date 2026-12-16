@@ -4,38 +4,46 @@ import { View } from "react-native";
 import { ScopedTheme, useCSSVariable } from "uniwind";
 
 import {
-    AppText,
-    Button,
-    Card,
-    Checkbox,
-    Chip,
-    EmptyState,
-    Fab,
-    IconButton,
-    Screen,
-    TextField,
-    type ButtonVariant,
+  AppText,
+  Button,
+  Card,
+  Checkbox,
+  Chip,
+  EmptyState,
+  Fab,
+  IconButton,
+  Screen,
+  TextField,
+  ThemeSwitcher,
+  type ButtonVariant,
 } from "@/shared/components/ui";
 
 type PanelColors = {
   foreground: string;
   foregroundMuted: string;
   primaryForeground: string;
+  priorityHigh: string;
 };
 
 function usePanelColors(): PanelColors {
-  const [foreground, foregroundMuted, primaryForeground] = useCSSVariable([
-    "--color-foreground",
-    "--color-foreground-muted",
-    "--color-primary-foreground",
-  ]) as [string, string, string];
+  const [foreground, foregroundMuted, primaryForeground, priorityHigh] =
+    useCSSVariable([
+      "--color-foreground",
+      "--color-foreground-muted",
+      "--color-primary-foreground",
+      "--color-priority-high",
+    ]) as [string, string, string, string];
 
-  return { foreground, foregroundMuted, primaryForeground };
+  return { foreground, foregroundMuted, primaryForeground, priorityHigh };
 }
 
 function getIconColor(variant: ButtonVariant, colors: PanelColors) {
-  if (variant === "primary" || variant === "danger") {
+  if (variant === "primary") {
     return colors.primaryForeground;
+  }
+
+  if (variant === "danger") {
+    return colors.priorityHigh;
   }
 
   return colors.foreground;
@@ -48,17 +56,14 @@ function GalleryPanel({ label }: { label: string }) {
   const [checked, setChecked] = useState(true);
   const [unchecked, setUnchecked] = useState(false);
 
-  const variants: ButtonVariant[] = [
-    "primary",
-    "secondary",
-    "outline",
-    "ghost",
-    "danger",
-  ];
+  const variants: ButtonVariant[] = ["primary", "secondary", "ghost", "danger"];
 
   return (
-    <View className="gap-6 rounded-3xl border border-border bg-background p-4">
-      <AppText variant="title">{label} theme</AppText>
+    <View className="gap-6 rounded-3xl bg-background p-4 shadow-sm">
+      <View className="flex-row items-start justify-between gap-3">
+        <AppText variant="title">{label} theme</AppText>
+        <ThemeSwitcher />
+      </View>
 
       <View className="gap-2">
         <AppText variant="label" tone="muted">
@@ -112,7 +117,7 @@ function GalleryPanel({ label }: { label: string }) {
             Record
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             rightIcon={
               <Ionicons
                 name="arrow-forward"
@@ -169,7 +174,7 @@ function GalleryPanel({ label }: { label: string }) {
 
       <View className="gap-3">
         <AppText variant="label" tone="muted">
-          IconButton — variants, sizes and states
+          IconButton — variants and states
         </AppText>
         <View className="flex-row flex-wrap items-center gap-2">
           {variants.map((variant) => (
@@ -180,7 +185,7 @@ function GalleryPanel({ label }: { label: string }) {
               icon={
                 <Ionicons
                   name="star"
-                  size={20}
+                  size={18}
                   color={getIconColor(variant, colors)}
                 />
               }
@@ -189,36 +194,21 @@ function GalleryPanel({ label }: { label: string }) {
         </View>
         <View className="flex-row flex-wrap items-center gap-2">
           <IconButton
-            size="sm"
-            accessibilityLabel="Small star"
-            icon={<Ionicons name="star" size={18} color={colors.primaryForeground} />}
-          />
-          <IconButton
-            size="md"
-            accessibilityLabel="Medium star"
-            icon={<Ionicons name="star" size={20} color={colors.primaryForeground} />}
-          />
-          <IconButton
-            size="lg"
-            accessibilityLabel="Large star"
-            icon={<Ionicons name="star" size={22} color={colors.primaryForeground} />}
-          />
-        </View>
-        <View className="flex-row flex-wrap items-center gap-2">
-          <IconButton
             accessibilityLabel="Active star"
             active
-            icon={<Ionicons name="star" size={20} color={colors.primaryForeground} />}
+            icon={<Ionicons name="star" size={18} color={colors.foreground} />}
           />
           <IconButton
             accessibilityLabel="Loading star"
             loading
-            icon={<Ionicons name="star" size={20} color={colors.primaryForeground} />}
+            icon={<Ionicons name="star" size={18} color={colors.foreground} />}
           />
           <IconButton
             accessibilityLabel="Disabled star"
             disabled
-            icon={<Ionicons name="star" size={20} color={colors.primaryForeground} />}
+            icon={
+              <Ionicons name="star" size={18} color={colors.foregroundMuted} />
+            }
           />
         </View>
       </View>
@@ -230,12 +220,16 @@ function GalleryPanel({ label }: { label: string }) {
         <View className="flex-row items-center gap-4">
           <Fab
             accessibilityLabel="Record voice note"
-            icon={<Ionicons name="mic" size={26} color={colors.primaryForeground} />}
+            icon={
+              <Ionicons name="mic" size={22} color={colors.primaryForeground} />
+            }
           />
           <Fab
             accessibilityLabel="Record voice note disabled"
             disabled
-            icon={<Ionicons name="mic" size={26} color={colors.primaryForeground} />}
+            icon={
+              <Ionicons name="mic" size={22} color={colors.foregroundMuted} />
+            }
           />
         </View>
       </View>
@@ -244,7 +238,7 @@ function GalleryPanel({ label }: { label: string }) {
         <AppText variant="label" tone="muted">
           TextField — states
         </AppText>
-        <TextField placeholder="Default field" />
+        <TextField label="Default field" placeholder="Placeholder text" />
         <TextField
           label="Task title"
           helper="Keep it short and actionable."
@@ -259,10 +253,18 @@ function GalleryPanel({ label }: { label: string }) {
           label="With icons"
           placeholder="Search or dictate"
           leftIcon={
-            <Ionicons name="search-outline" size={20} color={colors.foregroundMuted} />
+            <Ionicons
+              name="search-outline"
+              size={20}
+              color={colors.foregroundMuted}
+            />
           }
           rightIcon={
-            <Ionicons name="mic-outline" size={20} color={colors.foregroundMuted} />
+            <Ionicons
+              name="mic-outline"
+              size={20}
+              color={colors.foregroundMuted}
+            />
           }
         />
         <TextField
@@ -312,19 +314,15 @@ function GalleryPanel({ label }: { label: string }) {
         <Checkbox
           checked={checked}
           onCheckedChange={setChecked}
-          label="Checked task"
+          label="Done task"
         />
         <Checkbox
           checked={unchecked}
           onCheckedChange={setUnchecked}
-          label="Unchecked task"
+          label="Open task"
         />
-        <Checkbox
-          checked
-          disabled
-          label="Disabled checked"
-        />
-        <Checkbox checked={false} disabled label="Disabled unchecked" />
+        <Checkbox checked disabled label="Disabled done task" />
+        <Checkbox checked={false} disabled label="Disabled open task" />
       </View>
 
       <View className="gap-3">
@@ -341,8 +339,8 @@ function GalleryPanel({ label }: { label: string }) {
             Small padding
           </AppText>
         </Card>
-        <Card variant="outlined" padding="lg">
-          <AppText variant="heading">Outlined card</AppText>
+        <Card variant="default" padding="lg">
+          <AppText variant="heading">Large card</AppText>
           <AppText tone="muted">Large padding</AppText>
         </Card>
       </View>
@@ -351,10 +349,14 @@ function GalleryPanel({ label }: { label: string }) {
         <AppText variant="label" tone="muted">
           EmptyState
         </AppText>
-        <Card variant="outlined" padding="none">
+        <Card variant="default" padding="none">
           <EmptyState
             icon={
-              <Ionicons name="list-outline" size={24} color={colors.foregroundMuted} />
+              <Ionicons
+                name="list-outline"
+                size={24}
+                color={colors.foregroundMuted}
+              />
             }
             title="No tasks yet"
             description="Tap the record button and say what you need to do."

@@ -9,16 +9,25 @@ const checkboxStyles = tv({
   slots: {
     root: "relative min-h-12 min-w-12 justify-center self-start",
     content: "flex-row items-center gap-3",
-    box: "h-6 w-6 items-center justify-center rounded-md border-2",
-    label: "font-lexend-regular text-base text-foreground",
+    box: "h-6 w-6 items-center justify-center rounded-full",
+    label: "font-lexend-regular text-base",
   },
   variants: {
     checked: {
-      true: { box: "border-primary bg-primary" },
-      false: { box: "border-border bg-surface" },
+      true: {
+        box: "bg-primary",
+        label: "text-foreground-muted line-through",
+      },
+      false: {
+        box: "bg-surface-muted",
+        label: "text-foreground",
+      },
     },
     disabled: {
-      true: { root: "opacity-60" },
+      true: {
+        box: "bg-surface-muted",
+        label: "text-foreground-muted",
+      },
     },
   },
   defaultVariants: {
@@ -59,7 +68,10 @@ export function Checkbox({
   ...rest
 }: CheckboxProps) {
   const [pressed, setPressed] = useState(false);
-  const checkColor = useCSSVariable("--color-primary-foreground");
+  const [checkColor, mutedColor] = useCSSVariable([
+    "--color-primary-foreground",
+    "--color-foreground-muted",
+  ]) as [string, string];
   const styles = checkboxStyles({ checked, disabled });
 
   const handlePressIn: NonNullable<PressableProps["onPressIn"]> = (event) => {
@@ -71,6 +83,8 @@ export function Checkbox({
     setPressed(false);
     onPressOut?.(event);
   };
+
+  const iconColor = disabled ? mutedColor : checkColor;
 
   return (
     <EaseView
@@ -97,8 +111,8 @@ export function Checkbox({
           >
             <Ionicons
               name="checkmark"
-              size={16}
-              color={typeof checkColor === "string" ? checkColor : undefined}
+              size={14}
+              color={typeof iconColor === "string" ? iconColor : undefined}
             />
           </EaseView>
         </View>

@@ -13,9 +13,8 @@ const textFieldStyles = tv({
     root: "gap-1.5",
     label: "font-lexend-medium text-sm text-foreground",
     field:
-      "flex-row items-center gap-2 rounded-xl border-2 border-border bg-surface px-3.5",
-    input:
-      "flex-1 py-3 font-lexend-regular text-base text-foreground",
+      "flex-row items-center gap-2 rounded-xl border border-border bg-surface px-3.5",
+    input: "flex-1 py-3 font-lexend-regular text-base text-foreground",
     icon: "shrink-0",
     helper: "font-lexend-regular text-xs text-foreground-muted",
     error: "font-lexend-regular text-xs text-priority-high",
@@ -33,8 +32,8 @@ const textFieldStyles = tv({
     },
     disabled: {
       true: {
-        root: "opacity-60",
         field: "bg-surface-muted",
+        label: "text-foreground-muted",
         input: "text-foreground-muted",
       },
     },
@@ -129,16 +128,14 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
 
     return (
       <View className={styles.root({ className })}>
-        {label ? (
-          <Text className={styles.label()}>{label}</Text>
-        ) : null}
+        {label ? <Text className={styles.label()}>{label}</Text> : null}
         <View className={styles.field()}>
           {leftIcon ? (
             <HiddenIcon className={styles.icon()}>{leftIcon}</HiddenIcon>
           ) : null}
           <TextInput
             ref={ref}
-            placeholderTextColorClassName="accent-foreground-muted"
+            placeholderTextColorClassName="accent-placeholder"
             selectionColorClassName="accent-primary"
             cursorColorClassName="accent-primary"
             selectionHandleColorClassName="accent-primary"
@@ -149,9 +146,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
             onBlur={handleBlur}
             className={styles.input({ className: inputClassName })}
             style={
-              multiline
-                ? [style, { textAlignVertical: "top" as const }]
-                : style
+              multiline ? [style, { textAlignVertical: "top" as const }] : style
             }
             accessibilityLabel={accessibilityLabel ?? label}
             accessibilityHint={error ?? helper}
@@ -170,10 +165,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
             {error}
           </Text>
         ) : helper ? (
-          <Text
-            className={styles.helper()}
-            accessibilityLiveRegion="polite"
-          >
+          <Text className={styles.helper()} accessibilityLiveRegion="polite">
             {helper}
           </Text>
         ) : null}

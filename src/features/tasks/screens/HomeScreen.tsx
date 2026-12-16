@@ -3,7 +3,6 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 
-import { useThemePreference } from "@/core/theme";
 import {
   AppText,
   Button,
@@ -15,6 +14,7 @@ import {
   IconButton,
   Screen,
   TextField,
+  ThemeSwitcher,
   type ButtonVariant,
 } from "@/shared/components/ui";
 
@@ -22,28 +22,34 @@ type PanelColors = {
   foreground: string;
   foregroundMuted: string;
   primaryForeground: string;
+  priorityHigh: string;
 };
 
 function usePanelColors(): PanelColors {
-  const [foreground, foregroundMuted, primaryForeground] = useCSSVariable([
-    "--color-foreground",
-    "--color-foreground-muted",
-    "--color-primary-foreground",
-  ]) as [string, string, string];
+  const [foreground, foregroundMuted, primaryForeground, priorityHigh] =
+    useCSSVariable([
+      "--color-foreground",
+      "--color-foreground-muted",
+      "--color-primary-foreground",
+      "--color-priority-high",
+    ]) as [string, string, string, string];
 
-  return { foreground, foregroundMuted, primaryForeground };
+  return { foreground, foregroundMuted, primaryForeground, priorityHigh };
 }
 
 function getIconColor(variant: ButtonVariant, colors: PanelColors) {
-  if (variant === "primary" || variant === "danger") {
+  if (variant === "primary") {
     return colors.primaryForeground;
+  }
+
+  if (variant === "danger") {
+    return colors.priorityHigh;
   }
 
   return colors.foreground;
 }
 
 export function HomeScreen() {
-  const { preference, setPreference } = useThemePreference();
   const colors = usePanelColors();
   const [pressCount, setPressCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -56,13 +62,7 @@ export function HomeScreen() {
   const [checked, setChecked] = useState(true);
   const [unchecked, setUnchecked] = useState(false);
 
-  const variants: ButtonVariant[] = [
-    "primary",
-    "secondary",
-    "outline",
-    "ghost",
-    "danger",
-  ];
+  const variants: ButtonVariant[] = ["primary", "secondary", "ghost", "danger"];
 
   const recordPress = () => setPressCount((count) => count + 1);
 
@@ -89,29 +89,13 @@ export function HomeScreen() {
       edges={["bottom", "left", "right"]}
       contentContainerClassName="gap-6 p-4"
     >
-      <View className="gap-1">
-        <AppText variant="display">Voice Tasks</AppText>
-        <AppText tone="muted">Shared UI component playground</AppText>
-      </View>
-
-      <Card variant="muted" padding="md">
-        <View className="gap-3">
-          <AppText variant="label" tone="muted">
-            Theme preference ({preference})
-          </AppText>
-          <View className="flex-row flex-wrap gap-2">
-            {(["system", "light", "dark"] as const).map((option) => (
-              <Chip
-                key={option}
-                selected={preference === option}
-                onPress={() => setPreference(option)}
-              >
-                {option}
-              </Chip>
-            ))}
-          </View>
+      <View className="flex-row items-start justify-between gap-3">
+        <View className="flex-1 gap-1">
+          <AppText variant="display">Voice Tasks</AppText>
+          <AppText tone="muted">Shared UI component playground</AppText>
         </View>
-      </Card>
+        <ThemeSwitcher />
+      </View>
 
       <View className="gap-2">
         <AppText variant="label" tone="muted">
@@ -162,7 +146,7 @@ export function HomeScreen() {
             Record
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             rightIcon={
               <Ionicons
                 name="arrow-forward"
@@ -227,8 +211,12 @@ export function HomeScreen() {
               icon={
                 <Ionicons
                   name="star"
-                  size={20}
-                  color={getIconColor(variant, colors)}
+                  size={18}
+                  color={
+                    disabled
+                      ? colors.foregroundMuted
+                      : getIconColor(variant, colors)
+                  }
                 />
               }
             />
@@ -243,31 +231,21 @@ export function HomeScreen() {
             icon={
               <Ionicons
                 name="star"
-                size={20}
-                color={colors.primaryForeground}
+                size={18}
+                color={disabled ? colors.foregroundMuted : colors.foreground}
               />
             }
           />
           <IconButton
             accessibilityLabel="Loading icon button"
             loading
-            icon={
-              <Ionicons
-                name="star"
-                size={20}
-                color={colors.primaryForeground}
-              />
-            }
+            icon={<Ionicons name="star" size={18} color={colors.foreground} />}
           />
           <IconButton
             accessibilityLabel="Disabled icon button"
             disabled
             icon={
-              <Ionicons
-                name="star"
-                size={20}
-                color={colors.primaryForeground}
-              />
+              <Ionicons name="star" size={18} color={colors.foregroundMuted} />
             }
           />
         </View>
@@ -276,14 +254,14 @@ export function HomeScreen() {
             accessibilityLabel="Record voice task"
             onPress={recordPress}
             icon={
-              <Ionicons name="mic" size={26} color={colors.primaryForeground} />
+              <Ionicons name="mic" size={22} color={colors.primaryForeground} />
             }
           />
           <Fab
             accessibilityLabel="Disabled record button"
             disabled
             icon={
-              <Ionicons name="mic" size={26} color={colors.primaryForeground} />
+              <Ionicons name="mic" size={22} color={colors.foregroundMuted} />
             }
           />
         </View>
@@ -312,7 +290,11 @@ export function HomeScreen() {
             />
           }
         />
-        <Button size="sm" variant="outline" onPress={() => setShowError(true)}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onPress={() => setShowError(true)}
+        >
           Validate title
         </Button>
         <TextField
@@ -372,15 +354,15 @@ export function HomeScreen() {
         <Checkbox
           checked={checked}
           onCheckedChange={setChecked}
-          label="Checked task"
+          label="Done task"
         />
         <Checkbox
           checked={unchecked}
           onCheckedChange={setUnchecked}
-          label="Unchecked task"
+          label="Open task"
         />
-        <Checkbox checked disabled label="Disabled checked" />
-        <Checkbox checked={false} disabled label="Disabled unchecked" />
+        <Checkbox checked disabled label="Disabled done task" />
+        <Checkbox checked={false} disabled label="Disabled open task" />
       </View>
 
       <View className="gap-3">
@@ -396,7 +378,7 @@ export function HomeScreen() {
         <Card variant="muted" padding="sm">
           <AppText variant="label">Muted card</AppText>
         </Card>
-        <Card variant="outlined" padding="none">
+        <Card variant="default" padding="none">
           <EmptyState
             icon={
               <Ionicons

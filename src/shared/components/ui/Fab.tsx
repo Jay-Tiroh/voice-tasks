@@ -5,8 +5,16 @@ import { tv } from "tailwind-variants";
 
 const fabStyles = tv({
   slots: {
-    base: "relative h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-primary bg-primary shadow-lg",
+    base: "relative h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-full bg-primary shadow-md",
     icon: "items-center justify-center",
+  },
+  variants: {
+    disabled: {
+      true: { base: "bg-surface-muted shadow-none" },
+    },
+  },
+  defaultVariants: {
+    disabled: false,
   },
 });
 
@@ -32,7 +40,7 @@ export function Fab({
   ...rest
 }: FabProps) {
   const [pressed, setPressed] = useState(false);
-  const styles = fabStyles();
+  const styles = fabStyles({ disabled });
 
   const handlePressIn: NonNullable<PressableProps["onPressIn"]> = (event) => {
     setPressed(true);
@@ -48,8 +56,8 @@ export function Fab({
     <EaseView
       className={styles.base({ className })}
       animate={{
-        scale: pressed && !disabled ? 0.94 : 1,
-        opacity: disabled ? 0.5 : pressed ? 0.9 : 1,
+        scale: pressed && !disabled ? 0.97 : 1,
+        opacity: pressed && !disabled ? 0.92 : 1,
       }}
       transition={{ type: "timing", duration: 120, easing: "easeOut" }}
     >

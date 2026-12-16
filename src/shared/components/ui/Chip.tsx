@@ -5,23 +5,30 @@ import { tv } from "tailwind-variants";
 
 const chipStyles = tv({
   slots: {
-    base: "relative min-h-12 flex-row items-center justify-center rounded-full border-2 px-4",
+    base: "relative min-h-12 flex-row items-center justify-center rounded-full px-4 shadow-sm",
     label: "font-lexend-medium text-sm",
   },
   variants: {
     selected: {
       true: {
-        base: "border-primary bg-primary",
+        base: "bg-primary shadow-sm",
         label: "text-primary-foreground",
       },
       false: {
-        base: "border-border bg-surface",
+        base: "bg-surface shadow-sm",
         label: "text-foreground",
+      },
+    },
+    disabled: {
+      true: {
+        base: "bg-surface-muted shadow-none",
+        label: "text-foreground-muted",
       },
     },
   },
   defaultVariants: {
     selected: false,
+    disabled: false,
   },
 });
 
@@ -53,7 +60,7 @@ export function Chip({
   ...rest
 }: ChipProps) {
   const [pressed, setPressed] = useState(false);
-  const styles = chipStyles({ selected });
+  const styles = chipStyles({ selected, disabled });
 
   const handlePressIn: NonNullable<PressableProps["onPressIn"]> = (event) => {
     setPressed(true);
@@ -75,7 +82,7 @@ export function Chip({
       className={styles.base({ className })}
       animate={{
         scale: pressed && !disabled ? 0.97 : 1,
-        opacity: disabled ? 0.5 : pressed ? 0.9 : 1,
+        opacity: pressed && !disabled ? 0.92 : 1,
       }}
       transition={{ type: "timing", duration: 120, easing: "easeOut" }}
     >

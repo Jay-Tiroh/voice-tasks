@@ -2,12 +2,11 @@ import { View, type ViewProps } from "react-native";
 import { tv, type VariantProps } from "tailwind-variants";
 
 const cardStyles = tv({
-  base: "rounded-2xl border border-border",
+  base: "rounded-2xl shadow-sm",
   variants: {
     variant: {
       default: "bg-surface",
       muted: "bg-surface-muted",
-      outlined: "bg-transparent",
     },
     padding: {
       none: "",
@@ -29,9 +28,6 @@ export type CardProps = Omit<ViewProps, "className"> &
 
 export function Card({ variant, padding, className, ...rest }: CardProps) {
   return (
-    <View
-      {...rest}
-      className={cardStyles({ variant, padding, className })}
-    />
+    <View {...rest} className={cardStyles({ variant, padding, className })} />
   );
 }

@@ -9,14 +9,13 @@ import {
 import { EaseView } from "react-native-ease/uniwind";
 import { tv } from "tailwind-variants";
 
-export type ButtonVariant =
-  "primary" | "secondary" | "outline" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 export type ButtonSize = "sm" | "md" | "lg";
 
 const buttonStyles = tv({
   slots: {
-    base: "relative flex-row items-center justify-center overflow-hidden rounded-xl border-2",
+    base: "relative flex-row items-center justify-center overflow-hidden rounded-xl",
     content: "flex-row items-center justify-center gap-2",
     label: "font-lexend-semibold",
     icon: "shrink-0 items-center justify-center",
@@ -25,43 +24,48 @@ const buttonStyles = tv({
   variants: {
     variant: {
       primary: {
-        base: "border-primary bg-primary",
+        base: "bg-primary shadow-sm",
         label: "text-primary-foreground",
       },
       secondary: {
-        base: "border-border bg-surface-muted",
-        label: "text-foreground",
-      },
-      outline: {
-        base: "border-border bg-transparent",
+        base: "bg-primary-soft shadow-sm",
         label: "text-foreground",
       },
       ghost: {
-        base: "border-transparent bg-transparent",
+        base: "bg-transparent shadow-none",
         label: "text-foreground",
       },
       danger: {
-        base: "border-priority-high bg-priority-high",
-        label: "text-primary-foreground",
+        base: "bg-priority-high/10 shadow-sm",
+        label: "text-priority-high",
       },
     },
     size: {
       sm: {
-        base: "min-h-12 px-4 py-2",
+        base: "h-8 px-3",
         content: "gap-1.5",
         label: "text-sm",
       },
       md: {
-        base: "min-h-[52px] px-5 py-3",
+        base: "h-10 px-4",
         label: "text-base",
       },
       lg: {
-        base: "min-h-14 px-6 py-3",
-        label: "text-lg",
+        base: "h-12 px-5",
+        label: "text-base",
       },
     },
     active: {
-      true: {},
+      true: {
+        base: "bg-primary-soft shadow-sm",
+        label: "text-foreground",
+      },
+    },
+    disabled: {
+      true: {
+        base: "bg-surface-muted shadow-none",
+        label: "text-foreground-muted",
+      },
     },
     fullWidth: {
       true: {
@@ -69,60 +73,38 @@ const buttonStyles = tv({
       },
     },
   },
-  compoundVariants: [
-    {
-      variant: "primary",
-      active: true,
-      class: { base: "border-primary-foreground" },
-    },
-    {
-      variant: "secondary",
-      active: true,
-      class: {
-        base: "border-primary bg-primary",
-        label: "text-primary-foreground",
-      },
-    },
-    {
-      variant: "outline",
-      active: true,
-      class: {
-        base: "border-primary bg-primary",
-        label: "text-primary-foreground",
-      },
-    },
-    {
-      variant: "ghost",
-      active: true,
-      class: {
-        base: "bg-surface-muted",
-        label: "text-primary",
-      },
-    },
-    {
-      variant: "danger",
-      active: true,
-      class: { base: "border-primary-foreground" },
-    },
-  ],
   defaultVariants: {
     variant: "primary",
     size: "md",
     active: false,
+    disabled: false,
     fullWidth: false,
   },
 });
 
-function getSpinnerColorClassName(variant: ButtonVariant, active: boolean) {
-  if (variant === "primary" || variant === "danger") {
+const buttonHitSlop: Record<
+  ButtonSize,
+  { top: number; right: number; bottom: number; left: number }
+> = {
+  sm: { top: 8, right: 4, bottom: 8, left: 4 },
+  md: { top: 4, right: 4, bottom: 4, left: 4 },
+  lg: { top: 0, right: 0, bottom: 0, left: 0 },
+};
+
+function getSpinnerColorClassName(variant: ButtonVariant, disabled: boolean) {
+  if (disabled) {
+    return "accent-foreground-muted";
+  }
+
+  if (variant === "primary") {
     return "accent-primary-foreground";
   }
 
-  if ((variant === "secondary" || variant === "outline") && active) {
-    return "accent-primary-foreground";
+  if (variant === "danger") {
+    return "accent-priority-high";
   }
 
-  return "accent-primary";
+  return "accent-foreground";
 }
 
 export type ButtonProps = Omit<
@@ -155,6 +137,7 @@ export function Button({
   onPress,
   onPressIn,
   onPressOut,
+  hitSlop,
   accessibilityLabel,
   accessibilityState,
   ...rest
@@ -165,6 +148,7 @@ export function Button({
     variant,
     size,
     active,
+    disabled: isDisabled,
     fullWidth,
   });
 
@@ -178,14 +162,14 @@ export function Button({
     onPressOut?.(event);
   };
 
-  const spinnerColorClassName = getSpinnerColorClassName(variant, active);
+  const spinnerColorClassName = getSpinnerColorClassName(variant, disabled);
 
   return (
     <EaseView
       className={styles.base({ className })}
       animate={{
         scale: pressed && !isDisabled ? 0.97 : 1,
-        opacity: isDisabled ? 0.5 : pressed ? 0.9 : 1,
+        opacity: pressed && !isDisabled ? 0.92 : 1,
       }}
       transition={{ type: "timing", duration: 120, easing: "easeOut" }}
     >
@@ -240,6 +224,7 @@ export function Button({
         onPress={onPress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
+        hitSlop={hitSlop ?? buttonHitSlop[size]}
         accessible
         accessibilityRole="button"
         accessibilityLabel={

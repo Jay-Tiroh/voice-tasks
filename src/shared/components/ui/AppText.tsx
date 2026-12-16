@@ -15,7 +15,7 @@ const appTextStyles = tv({
     tone: {
       default: "text-foreground",
       muted: "text-foreground-muted",
-      primary: "text-primary",
+      primary: "text-foreground dark:text-primary",
       danger: "text-priority-high",
     },
   },
@@ -30,16 +30,8 @@ export type AppTextProps = Omit<TextProps, "className"> &
     className?: string;
   };
 
-export function AppText({
-  variant,
-  tone,
-  className,
-  ...rest
-}: AppTextProps) {
+export function AppText({ variant, tone, className, ...rest }: AppTextProps) {
   return (
-    <Text
-      {...rest}
-      className={appTextStyles({ variant, tone, className })}
-    />
+    <Text {...rest} className={appTextStyles({ variant, tone, className })} />
   );
 }
