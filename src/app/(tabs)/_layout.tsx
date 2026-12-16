@@ -3,7 +3,7 @@ import { Tabs } from "expo-router/js-tabs";
 import type { ColorValue } from "react-native";
 
 import {
-  Home2Icon,
+  CalendarMarkIcon,
   NotesIcon,
   SettingsIcon,
 } from "@/shared/components/icons/SolarIcons";
@@ -23,7 +23,7 @@ const getIconVariant = (focused: boolean) =>
 
 function TodayTabIcon({ focused, color, size }: TabIconProps) {
   return (
-    <Home2Icon
+    <CalendarMarkIcon
       variant={getIconVariant(focused)}
       color={getIconColor(color)}
       size={size}
