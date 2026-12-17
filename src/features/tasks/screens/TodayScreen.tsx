@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { MagnifyingGlass } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
@@ -97,6 +98,10 @@ export function TodayScreen() {
     addTask(draft);
   };
 
+  const handleOpenTask = (taskId: string) => {
+    router.push({ pathname: "/task/[id]", params: { id: taskId } });
+  };
+
   return (
     <View className="flex-1 bg-background">
       <Screen
@@ -143,6 +148,7 @@ export function TodayScreen() {
             <WeekStrip
               className="mt-5"
               selectedDate={selectedDate}
+              today={today}
               onSelectDate={setSelectedDate}
             />
           </View>
@@ -159,6 +165,7 @@ export function TodayScreen() {
                     task={task}
                     overdue
                     onToggle={() => toggleTask(task.id)}
+                    onOpen={() => handleOpenTask(task.id)}
                   />
                 ))}
               </View>
@@ -178,13 +185,18 @@ export function TodayScreen() {
                     key={task.id}
                     task={task}
                     onToggle={() => toggleTask(task.id)}
+                    onOpen={() => handleOpenTask(task.id)}
                   />
                 ))}
               </View>
             )}
           </View>
 
-          <InboxSection tasks={inboxTasks} onToggleTask={toggleTask} />
+          <InboxSection
+            tasks={inboxTasks}
+            onToggleTask={toggleTask}
+            onOpenTask={handleOpenTask}
+          />
         </View>
       </Screen>
 

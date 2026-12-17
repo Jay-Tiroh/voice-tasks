@@ -6,12 +6,14 @@ import { formatTaskDate, formatTaskTime } from "../utils/task-date";
 export type TaskListItemProps = {
   task: Task;
   onToggle: (done: boolean) => void;
+  onOpen?: () => void;
   overdue?: boolean;
 };
 
 export function TaskListItem({
   task,
   onToggle,
+  onOpen,
   overdue = false,
 }: TaskListItemProps) {
   const dueLabel = task.done
@@ -27,6 +29,7 @@ export function TaskListItem({
       title={task.title}
       done={task.done}
       onCheckedChange={onToggle}
+      onPress={onOpen}
       rightIcon={
         dueLabel ? (
           <AppText

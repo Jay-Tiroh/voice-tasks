@@ -26,9 +26,14 @@ const inboxStyles = tv({
 export type InboxSectionProps = {
   tasks: Task[];
   onToggleTask: (id: string) => void;
+  onOpenTask: (id: string) => void;
 };
 
-export function InboxSection({ tasks, onToggleTask }: InboxSectionProps) {
+export function InboxSection({
+  tasks,
+  onToggleTask,
+  onOpenTask,
+}: InboxSectionProps) {
   const [expanded, setExpanded] = useState(false);
   const [contentMounted, setContentMounted] = useState(false);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -120,6 +125,7 @@ export function InboxSection({ tasks, onToggleTask }: InboxSectionProps) {
               key={task.id}
               task={task}
               onToggle={() => onToggleTask(task.id)}
+              onOpen={() => onOpenTask(task.id)}
             />
           ))}
         </EaseView>

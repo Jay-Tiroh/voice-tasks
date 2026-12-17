@@ -1,11 +1,19 @@
 export { HomeScreen } from "./screens/HomeScreen";
+export { TaskDetailScreen } from "./screens/TaskDetailScreen";
 export { TodayScreen } from "./screens/TodayScreen";
 export { useTasksStore } from "./store/tasks.store";
-export type { Task, TaskDraft } from "./types/task.types";
+export type {
+  Task,
+  TaskChanges,
+  TaskDraft,
+  TaskPriority,
+} from "./types/task.types";
 export {
   addDays,
+  addWeeks,
   combineDateAndTime,
   formatHeaderDate,
+  formatMonthYear,
   formatSelectedDayLabel,
   formatTaskDate,
   formatTaskSchedule,
@@ -15,6 +23,7 @@ export {
   getNextFullHour,
   getWeekDays,
   isSameDay,
+  isSameMonth,
   isTaskOverdue,
   startOfDay,
   startOfMonth,

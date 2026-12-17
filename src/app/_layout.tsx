@@ -14,6 +14,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={hasOnboarded} redirectTo="onboarding">
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="task/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="gallery" />
         </Stack.Protected>
         <Stack.Protected guard={!hasOnboarded} redirectTo="(tabs)">

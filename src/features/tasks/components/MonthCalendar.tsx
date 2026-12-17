@@ -55,6 +55,7 @@ type CalendarCellProps = {
   today: Date;
   selectedDate: Date | null;
   onSelectDate: (date: Date) => void;
+  disablePast: boolean;
 };
 
 function CalendarCell({
@@ -62,11 +63,16 @@ function CalendarCell({
   today,
   selectedDate,
   onSelectDate,
+  disablePast,
 }: CalendarCellProps) {
-  const disabled = date.getTime() < today.getTime();
+  const disabled = disablePast && date.getTime() < today.getTime();
   const selected = selectedDate !== null && isSameDay(date, selectedDate);
   const isToday = isSameDay(date, today);
-  const styles = calendarStyles({ selected, disabled, today: isToday && !selected });
+  const styles = calendarStyles({
+    selected,
+    disabled,
+    today: isToday && !selected,
+  });
   const accessibilityLabel = date.toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
@@ -93,16 +99,16 @@ function CalendarCell({
 export type MonthCalendarProps = {
   selectedDate: Date | null;
   onSelectDate: (date: Date) => void;
+  disablePast?: boolean;
 };
 
 export function MonthCalendar({
   selectedDate,
   onSelectDate,
+  disablePast = true,
 }: MonthCalendarProps) {
   const today = startOfDay(new Date());
-  const [month, setMonth] = useState(() =>
-    startOfMonth(selectedDate ?? today),
-  );
+  const [month, setMonth] = useState(() => startOfMonth(selectedDate ?? today));
   const styles = calendarStyles();
   const [foreground, mutedColor] = useCSSVariable([
     "--color-foreground",
@@ -129,7 +135,8 @@ export function MonthCalendar({
     cells.slice(rowIndex * 7, rowIndex * 7 + 7),
   );
   const currentMonth = startOfMonth(today);
-  const canGoPrevious = month.getTime() > currentMonth.getTime();
+  const canGoPrevious =
+    !disablePast || month.getTime() > currentMonth.getTime();
   const monthLabel = month.toLocaleDateString("en-US", {
     month: "long",
     year: "numeric",
@@ -196,6 +203,7 @@ export function MonthCalendar({
                   today={today}
                   selectedDate={selectedDate}
                   onSelectDate={onSelectDate}
+                  disablePast={disablePast}
                 />
               ) : (
                 <View key={`empty-${cellIndex}`} className={styles.cell()}>

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { tv } from "tailwind-variants";
 
 import { Checkbox } from "./Checkbox";
@@ -7,6 +7,7 @@ import { Checkbox } from "./Checkbox";
 const taskRowStyles = tv({
   slots: {
     base: "h-[60px] flex-row items-center gap-3 rounded-[22px] px-4",
+    content: "-mr-4 flex-1 flex-row items-center gap-3 self-stretch pr-4",
     title: "flex-1 font-lexend-medium text-[15px] leading-snug",
     accessory: "shrink-0 items-center justify-center",
   },
@@ -31,6 +32,7 @@ export type TaskRowProps = {
   title: string;
   done?: boolean;
   onCheckedChange?: (done: boolean) => void;
+  onPress?: () => void;
   rightIcon?: ReactNode;
   className?: string;
   accessibilityLabel?: string;
@@ -40,6 +42,7 @@ export function TaskRow({
   title,
   done = false,
   onCheckedChange,
+  onPress,
   rightIcon,
   className,
   accessibilityLabel,
@@ -54,25 +57,34 @@ export function TaskRow({
         onCheckedChange={onCheckedChange}
         accessibilityLabel={accessibilityLabel ?? title}
       />
-      <Text
-        className={styles.title()}
-        numberOfLines={1}
-        accessible={false}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessible={Boolean(onPress)}
+        accessibilityRole={onPress ? "button" : undefined}
+        accessibilityLabel={onPress ? `Open details for ${title}` : undefined}
+        className={styles.content()}
       >
-        {title}
-      </Text>
-      {rightIcon ? (
-        <View
-          className={styles.accessory()}
+        <Text
+          className={styles.title()}
+          numberOfLines={1}
           accessible={false}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          {rightIcon}
-        </View>
-      ) : null}
+          {title}
+        </Text>
+        {rightIcon ? (
+          <View
+            className={styles.accessory()}
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {rightIcon}
+          </View>
+        ) : null}
+      </Pressable>
     </View>
   );
 }

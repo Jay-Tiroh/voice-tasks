@@ -22,6 +22,10 @@ export function addDays(date: Date, days: number): Date {
   return next;
 }
 
+export function addWeeks(date: Date, weeks: number): Date {
+  return addDays(date, weeks * 7);
+}
+
 export function combineDateAndTime(
   date: Date,
   hour: number,
@@ -57,6 +61,10 @@ export function isSameDay(a: Date, b: Date): boolean {
   return getDayDiff(a, b) === 0;
 }
 
+export function isSameMonth(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+}
+
 export function getWeekDays(date: Date): Date[] {
   const day = date.getDay();
   const mondayOffset = day === 0 ? -6 : 1 - day;
@@ -75,6 +83,13 @@ export function getWeekDays(date: Date): Date[] {
 
 export function formatWeekday(date: Date): string {
   return date.toLocaleDateString("en-US", { weekday: "short" });
+}
+
+export function formatMonthYear(date: Date): string {
+  return date.toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
 }
 
 export function formatHeaderDate(date: Date): string {
