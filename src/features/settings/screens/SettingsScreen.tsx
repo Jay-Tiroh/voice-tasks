@@ -1,16 +1,170 @@
-import { View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Platform, View } from "react-native";
 
-import { AppText } from "@/shared/components/ui";
+import {
+  getNotificationSettingsStatusAsync,
+  getSnoozeDurationMs,
+  openNotificationSettingsAsync,
+  requestExactAlarmPermissionAsync,
+  type NotificationSettingsStatus,
+} from "@/lib/notifications";
+import {
+  AppText,
+  Button,
+  Card,
+  Screen,
+  SectionLabel,
+} from "@/shared/components/ui";
+
+function getPermissionLabel(status: NotificationSettingsStatus | null): string {
+  if (!status) {
+    return "Checking...";
+  }
+
+  switch (status.permission) {
+    case "granted":
+      return "Enabled";
+    case "denied":
+      return "Blocked";
+    case "undetermined":
+      return "Not requested";
+    case "unavailable":
+      return "Unavailable";
+  }
+}
 
 export function SettingsScreen() {
+  const [status, setStatus] = useState<NotificationSettingsStatus | null>(null);
+  const [requestingExactAlarm, setRequestingExactAlarm] = useState(false);
+
+  const refreshStatus = useCallback(async () => {
+    setStatus(await getNotificationSettingsStatusAsync());
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshStatus();
+    }, [refreshStatus]),
+  );
+
+  const handleOpenNotificationSettings = useCallback(async () => {
+    await openNotificationSettingsAsync();
+    await refreshStatus();
+  }, [refreshStatus]);
+
+  const handleRequestExactAlarm = useCallback(async () => {
+    setRequestingExactAlarm(true);
+
+    try {
+      await requestExactAlarmPermissionAsync();
+    } finally {
+      setRequestingExactAlarm(false);
+      await refreshStatus();
+    }
+  }, [refreshStatus]);
+
+  const snoozeMinutes = Math.round(getSnoozeDurationMs() / 60_000);
+  const notificationsGranted = status?.permission === "granted";
+  const exactAlarm = status?.exactAlarm ?? null;
+
   return (
-    <View className="flex-1 bg-background px-6 pb-28 pt-6">
-      <View className="flex-1 items-center justify-center">
-        <AppText>Settings</AppText>
+    <Screen
+      scroll
+      edges={["top", "left", "right"]}
+      contentContainerClassName="gap-6 px-5 pb-32 pt-6"
+    >
+      <View className="gap-1">
+        <AppText variant="title">Settings</AppText>
+        <AppText tone="muted">Notification access and reminder timing.</AppText>
       </View>
+
+      <View className="gap-3">
+        <SectionLabel>Notifications</SectionLabel>
+        <Card padding="md" className="gap-3">
+          <View className="flex-row items-center justify-between gap-3">
+            <AppText variant="label">Task reminders</AppText>
+            <AppText
+              variant="caption"
+              tone={notificationsGranted ? "primary" : "muted"}
+              className="font-lexend-medium"
+            >
+              {getPermissionLabel(status)}
+            </AppText>
+          </View>
+
+          <AppText tone="muted">
+            Reminders are scheduled locally on this device when you save a task
+            with a time. No account or push server is needed.
+          </AppText>
+
+          {!notificationsGranted ? (
+            <>
+              <AppText variant="caption" tone="muted">
+                {status?.permission === "denied"
+                  ? "Notifications are turned off for Voice Tasks. You can enable them in system settings."
+                  : "Voice Tasks asks for notification access the first time you save a task with a time."}
+              </AppText>
+              <Button
+                variant="secondary"
+                fullWidth
+                onPress={() => {
+                  void handleOpenNotificationSettings();
+                }}
+              >
+                Open notification settings
+              </Button>
+            </>
+          ) : null}
+
+          {Platform.OS === "android" && exactAlarm !== null ? (
+            <View className="gap-2 border-t border-border pt-3">
+              <View className="flex-row items-center justify-between gap-3">
+                <AppText variant="label">Exact reminder timing</AppText>
+                <AppText
+                  variant="caption"
+                  tone={exactAlarm === "granted" ? "primary" : "muted"}
+                  className="font-lexend-medium"
+                >
+                  {exactAlarm === "granted"
+                    ? "Allowed"
+                    : exactAlarm === "denied"
+                      ? "Not allowed"
+                      : "Unavailable"}
+                </AppText>
+              </View>
+              <AppText variant="caption" tone="muted">
+                Android can delay reminders unless Alarms &amp; reminders access
+                is allowed. Without it, reminders still work using best-effort
+                timing.
+              </AppText>
+              {exactAlarm !== "granted" && exactAlarm !== "unavailable" ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fullWidth
+                  loading={requestingExactAlarm}
+                  onPress={() => {
+                    void handleRequestExactAlarm();
+                  }}
+                >
+                  Open alarm &amp; reminder settings
+                </Button>
+              ) : null}
+            </View>
+          ) : null}
+
+          <AppText variant="caption" tone="muted">
+            Snooze schedules another reminder after {snoozeMinutes} minutes.
+            Doze mode, battery optimization, device-specific battery savers, and
+            force-stopping the app can delay or block reminders.
+          </AppText>
+        </Card>
+      </View>
+
       <AppText variant="caption" tone="muted" className="text-center">
         Solar icons by 480 Design (CC BY 4.0)
       </AppText>
-    </View>
+    </Screen>
   );
 }

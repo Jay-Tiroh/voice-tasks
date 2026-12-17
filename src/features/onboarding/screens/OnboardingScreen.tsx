@@ -35,7 +35,7 @@ export function OnboardingScreen() {
 
   const handleGetStarted = () => {
     if (taskDraft) {
-      addTask(taskDraft);
+      addTask(taskDraft, { requestNotificationPermission: false });
     }
 
     finish();

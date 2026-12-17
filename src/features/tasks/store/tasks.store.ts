@@ -1,22 +1,34 @@
 import { create } from "zustand";
 
+import {
+  cancelTaskReminderAsync,
+  getFutureDueDate,
+  syncTaskReminderAsync,
+} from "@/lib/notifications";
+
 import { tasksRepository } from "../data/tasks.repository";
 import type { Task, TaskChanges, TaskDraft } from "../types/task.types";
 
+export type AddTaskOptions = {
+  requestNotificationPermission?: boolean;
+};
+
 type TasksState = {
   tasks: Task[];
-  addTask: (draft: TaskDraft) => Task;
+  addTask: (draft: TaskDraft, options?: AddTaskOptions) => Task;
   updateTask: (id: string, changes: TaskChanges) => Task | undefined;
   deleteTask: (id: string) => void;
   toggleTask: (id: string) => void;
 };
+
+const hasFutureReminder = (task: Task) => getFutureDueDate(task) !== null;
 
 const createTaskId = () =>
   `task-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 export const useTasksStore = create<TasksState>((set) => ({
   tasks: tasksRepository.list(),
-  addTask: (draft) => {
+  addTask: (draft, options) => {
     const task: Task = {
       id: createTaskId(),
       title: draft.title,
@@ -32,13 +44,34 @@ export const useTasksStore = create<TasksState>((set) => ({
     tasksRepository.create(task);
     set({ tasks: tasksRepository.list() });
 
+    void syncTaskReminderAsync(task, {
+      requestPermission: options?.requestNotificationPermission ?? true,
+    });
+
     return task;
   },
   updateTask: (id, changes) => {
+    const previous = tasksRepository.get(id);
     const task = tasksRepository.update(id, changes);
 
-    if (task) {
-      set({ tasks: tasksRepository.list() });
+    if (!task) {
+      return undefined;
+    }
+
+    set({ tasks: tasksRepository.list() });
+
+    const scheduleChanged =
+      !previous ||
+      previous.dueAt !== task.dueAt ||
+      previous.hasTime !== task.hasTime ||
+      previous.done !== task.done;
+
+    if (scheduleChanged) {
+      if (hasFutureReminder(task)) {
+        void syncTaskReminderAsync(task, { requestPermission: true });
+      } else {
+        void cancelTaskReminderAsync(task.id);
+      }
     }
 
     return task;
@@ -46,6 +79,7 @@ export const useTasksStore = create<TasksState>((set) => ({
   deleteTask: (id) => {
     if (tasksRepository.remove(id)) {
       set({ tasks: tasksRepository.list() });
+      void cancelTaskReminderAsync(id);
     }
   },
   toggleTask: (id) => {
@@ -55,7 +89,18 @@ export const useTasksStore = create<TasksState>((set) => ({
       return;
     }
 
-    tasksRepository.update(id, { done: !task.done });
+    const updated = tasksRepository.update(id, { done: !task.done });
+
+    if (!updated) {
+      return;
+    }
+
     set({ tasks: tasksRepository.list() });
+
+    if (hasFutureReminder(updated)) {
+      void syncTaskReminderAsync(updated, { requestPermission: false });
+    } else {
+      void cancelTaskReminderAsync(updated.id);
+    }
   },
 }));

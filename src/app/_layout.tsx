@@ -5,9 +5,17 @@ import { Stack } from "expo-router";
 
 import { AppProviders } from "@/core/providers/AppProviders";
 import { useOnboardingStore } from "@/features/onboarding";
+import {
+  initializeNotifications,
+  useNotificationNavigation,
+} from "@/lib/notifications";
+
+initializeNotifications();
 
 export default function RootLayout() {
   const hasOnboarded = useOnboardingStore((state) => state.hasOnboarded);
+
+  useNotificationNavigation();
 
   return (
     <AppProviders>
