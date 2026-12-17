@@ -21,10 +21,12 @@ import { TaskDeleteDialog } from "../components/TaskDeleteDialog";
 import { TaskPrioritySelector } from "../components/TaskPrioritySelector";
 import { TaskSchedulePicker } from "../components/TaskSchedulePicker";
 import { TaskTagsEditor } from "../components/TaskTagsEditor";
+import { TimeWheelSheet } from "../components/TimeWheelSheet";
 import { tasksRepository } from "../data/tasks.repository";
 import { useTasksStore } from "../store/tasks.store";
 import type { TaskPriority, TaskScheduleState } from "../types/task.types";
 import {
+  applyTimeSelection,
   createTaskSchedule,
   scheduleFromDue,
   scheduleToDue,
@@ -134,6 +136,20 @@ export function TaskDetailScreen({ taskId }: TaskDetailScreenProps) {
     returnToToday();
   };
 
+  const handleTimeChange = useCallback((hour: number, minute: number) => {
+    setSchedule((current) =>
+      applyTimeSelection(current, hour, minute, { allowPast: true }),
+    );
+  }, []);
+
+  const handleCloseTimeSheet = useCallback(() => {
+    setSchedule((current) =>
+      current.openPanel === "time"
+        ? { ...current, openPanel: "none" }
+        : current,
+    );
+  }, []);
+
   return (
     <View className="flex-1 bg-background">
       <Screen
@@ -181,6 +197,7 @@ export function TaskDetailScreen({ taskId }: TaskDetailScreenProps) {
                 value={schedule}
                 onChange={setSchedule}
                 allowPast
+                showTimeWheel={false}
               />
             </View>
 
@@ -224,12 +241,21 @@ export function TaskDetailScreen({ taskId }: TaskDetailScreenProps) {
       </Screen>
 
       {task ? (
-        <TaskDeleteDialog
-          visible={confirmVisible}
-          taskTitle={task.title}
-          onCancel={() => setConfirmVisible(false)}
-          onConfirm={handleDelete}
-        />
+        <>
+          <TimeWheelSheet
+            visible={schedule.openPanel === "time" && schedule.time !== null}
+            hour={schedule.time?.hour ?? 0}
+            minute={schedule.time?.minute ?? 0}
+            onChange={handleTimeChange}
+            onClose={handleCloseTimeSheet}
+          />
+          <TaskDeleteDialog
+            visible={confirmVisible}
+            taskTitle={task.title}
+            onCancel={() => setConfirmVisible(false)}
+            onConfirm={handleDelete}
+          />
+        </>
       ) : null}
     </View>
   );

@@ -1,5 +1,5 @@
 import type { TaskScheduleState, TaskTime } from "../types/task.types";
-import { startOfDay } from "./task-date";
+import { addDays, combineDateAndTime, startOfDay } from "./task-date";
 
 export function createTaskSchedule(
   date: Date | null = null,
@@ -52,4 +52,39 @@ export function scheduleToDue(
   dueDate.setHours(0, 0, 0, 0);
 
   return { dueAt: dueDate.toISOString(), hasTime: false };
+}
+
+export type ApplyTimeOptions = {
+  allowPast?: boolean;
+};
+
+export function applyTimeSelection(
+  schedule: TaskScheduleState,
+  hour: number,
+  minute: number,
+  { allowPast = false }: ApplyTimeOptions = {},
+): TaskScheduleState {
+  const now = new Date();
+  const currentToday = startOfDay(now);
+  const explicitDate =
+    schedule.date !== null && !schedule.dateAuto ? schedule.date : null;
+  const baseDate = explicitDate ?? currentToday;
+  const candidate = combineDateAndTime(baseDate, hour, minute);
+  let nextDate = baseDate;
+  let notice: string | null = null;
+  let nextDateAuto = explicitDate === null;
+
+  if (!allowPast && candidate.getTime() <= now.getTime()) {
+    nextDate = addDays(currentToday, 1);
+    notice = "That time has already passed — moved to Tomorrow.";
+    nextDateAuto = true;
+  }
+
+  return {
+    ...schedule,
+    time: { hour, minute },
+    date: nextDate,
+    dateAuto: nextDateAuto,
+    notice,
+  };
 }

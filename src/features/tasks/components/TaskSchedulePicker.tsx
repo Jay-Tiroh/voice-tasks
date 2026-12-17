@@ -15,6 +15,7 @@ import {
   isSameDay,
   startOfDay,
 } from "../utils/task-date";
+import { applyTimeSelection } from "../utils/task-schedule";
 import { MonthCalendar } from "./MonthCalendar";
 import { TimeWheel } from "./TimeWheel";
 
@@ -33,6 +34,7 @@ export type TaskSchedulePickerProps = {
   onChange: (value: TaskScheduleState) => void;
   onBeforeOpenPanel?: () => void;
   allowPast?: boolean;
+  showTimeWheel?: boolean;
   className?: string;
 };
 
@@ -41,6 +43,7 @@ export function TaskSchedulePicker({
   onChange,
   onBeforeOpenPanel,
   allowPast = false,
+  showTimeWheel = true,
   className,
 }: TaskSchedulePickerProps) {
   const [primaryForeground] = useCSSVariable([
@@ -73,11 +76,7 @@ export function TaskSchedulePicker({
     let nextDate = startOfDay(date);
     let notice: string | null = null;
 
-    if (
-      !allowPast &&
-      value.time &&
-      isSameDay(nextDate, currentToday)
-    ) {
+    if (!allowPast && value.time && isSameDay(nextDate, currentToday)) {
       const candidate = combineDateAndTime(
         nextDate,
         value.time.hour,
@@ -130,35 +129,8 @@ export function TaskSchedulePicker({
     });
   };
 
-  const getTimeUpdate = (hour: number, minute: number) => {
-    const now = new Date();
-    const currentToday = startOfDay(now);
-    const explicitDate = value.date !== null && !value.dateAuto ? value.date : null;
-    const baseDate = explicitDate ?? currentToday;
-    const candidate = combineDateAndTime(baseDate, hour, minute);
-    let nextDate = baseDate;
-    let notice: string | null = null;
-    let nextDateAuto = explicitDate === null;
-
-    if (!allowPast && candidate.getTime() <= now.getTime()) {
-      nextDate = addDays(currentToday, 1);
-      notice = "That time has already passed — moved to Tomorrow.";
-      nextDateAuto = true;
-    }
-
-    return {
-      time: { hour, minute },
-      date: nextDate,
-      dateAuto: nextDateAuto,
-      notice,
-    };
-  };
-
   const applyTime = (hour: number, minute: number) => {
-    onChange({
-      ...value,
-      ...getTimeUpdate(hour, minute),
-    });
+    onChange(applyTimeSelection(value, hour, minute, { allowPast }));
   };
 
   const handleTimeChipPress = () => {
@@ -173,8 +145,7 @@ export function TaskSchedulePicker({
       const next = getNextFullHour();
 
       onChange({
-        ...value,
-        ...getTimeUpdate(next.hour, next.minute),
+        ...applyTimeSelection(value, next.hour, next.minute, { allowPast }),
         openPanel: "time",
       });
       return;
@@ -199,11 +170,7 @@ export function TaskSchedulePicker({
   return (
     <View className={className ?? "gap-2"}>
       <View className="flex-row flex-wrap items-center gap-2">
-        <Chip
-          size="sm"
-          selected={isTodaySelected}
-          onPress={handleTodayPress}
-        >
+        <Chip size="sm" selected={isTodaySelected} onPress={handleTodayPress}>
           Today
         </Chip>
         <Chip
@@ -278,7 +245,7 @@ export function TaskSchedulePicker({
           disablePast={!allowPast}
         />
       ) : null}
-      {value.openPanel === "time" && value.time ? (
+      {showTimeWheel && value.openPanel === "time" && value.time ? (
         <TimeWheel
           hour={value.time.hour}
           minute={value.time.minute}

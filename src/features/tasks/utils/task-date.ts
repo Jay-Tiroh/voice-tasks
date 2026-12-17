@@ -81,6 +81,10 @@ export function getWeekDays(date: Date): Date[] {
   });
 }
 
+export function getWeekStart(date: Date): Date {
+  return getWeekDays(date)[0] ?? startOfDay(date);
+}
+
 export function formatWeekday(date: Date): string {
   return date.toLocaleDateString("en-US", { weekday: "short" });
 }

@@ -17,8 +17,8 @@ import {
   formatMonthYear,
   formatWeekday,
   getWeekDays,
+  getWeekStart,
   isSameDay,
-  isSameMonth,
   startOfDay,
 } from "../utils/task-date";
 
@@ -45,21 +45,29 @@ const weekStripStyles = tv({
         date: "text-foreground",
       },
     },
+    today: {
+      true: {
+        day: "border border-primary/50",
+      },
+      false: {},
+    },
   },
   defaultVariants: {
     selected: false,
+    today: false,
   },
 });
 
 type DayPillProps = {
   date: Date;
   selected: boolean;
+  today: boolean;
   onPress: () => void;
 };
 
-function DayPill({ date, selected, onPress }: DayPillProps) {
+function DayPill({ date, selected, today, onPress }: DayPillProps) {
   const [pressed, setPressed] = useState(false);
-  const styles = weekStripStyles({ selected });
+  const styles = weekStripStyles({ selected, today });
   const accessibilityLabel = date.toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
@@ -106,16 +114,21 @@ export function WeekStrip({
 }: WeekStripProps) {
   const styles = weekStripStyles();
   const reducedMotion = useReducedMotion();
+  const [visibleWeekStart, setVisibleWeekStart] = useState(() =>
+    getWeekStart(selectedDate),
+  );
   const [dragX, setDragX] = useState(0);
   const [stripWidth, setStripWidth] = useState(0);
   const [phase, setPhase] = useState<SwipePhase>("idle");
   const [pendingWeekOffset, setPendingWeekOffset] = useState(0);
   const today = startOfDay(todayProp ?? new Date());
-  const prevDays = getWeekDays(addWeeks(selectedDate, -1));
-  const days = getWeekDays(selectedDate);
-  const nextDays = getWeekDays(addWeeks(selectedDate, 1));
-  const isToday = isSameDay(selectedDate, today);
-  const showMonthYear = !isSameMonth(selectedDate, today);
+  const todayWeekStart = getWeekStart(today);
+  const prevDays = getWeekDays(addWeeks(visibleWeekStart, -1));
+  const days = getWeekDays(visibleWeekStart);
+  const nextDays = getWeekDays(addWeeks(visibleWeekStart, 1));
+  const isTodaySelected = isSameDay(selectedDate, today);
+  const todayInVisibleWeek = days.some((day) => isSameDay(day, today));
+  const showTodayButton = !isTodaySelected || !todayInVisibleWeek;
 
   useEffect(() => {
     if (phase !== "reset") {
@@ -160,7 +173,7 @@ export function WeekStrip({
 
           if (reducedMotion) {
             if (weekOffset !== 0) {
-              onSelectDate(addWeeks(selectedDate, weekOffset));
+              setVisibleWeekStart((current) => addWeeks(current, weekOffset));
             }
 
             setDragX(0);
@@ -187,7 +200,7 @@ export function WeekStrip({
         },
         onPanResponderTerminationRequest: () => false,
       }),
-    [onSelectDate, reducedMotion, selectedDate, stripWidth],
+    [reducedMotion, stripWidth],
   );
 
   const handleLayout = (event: LayoutChangeEvent) => {
@@ -202,7 +215,7 @@ export function WeekStrip({
     if (finished && pendingWeekOffset !== 0) {
       const weekOffset = pendingWeekOffset;
 
-      onSelectDate(addWeeks(selectedDate, weekOffset));
+      setVisibleWeekStart((current) => addWeeks(current, weekOffset));
       setPendingWeekOffset(0);
       setDragX(0);
       setPhase("reset");
@@ -214,20 +227,40 @@ export function WeekStrip({
     setPhase("idle");
   };
 
+  const handleTodayPress = () => {
+    onSelectDate(today);
+    setPendingWeekOffset(0);
+    setDragX(0);
+
+    if (isSameDay(visibleWeekStart, todayWeekStart)) {
+      setPhase("idle");
+      return;
+    }
+
+    setVisibleWeekStart(todayWeekStart);
+    setPhase("reset");
+  };
+
   const transition =
     reducedMotion || phase === "dragging" || phase === "reset"
       ? ({ type: "none" } as const)
       : ({ type: "timing", duration: 220, easing: "easeOut" } as const);
 
   const renderDayPills = (weekDays: Date[]) =>
-    weekDays.map((day) => (
-      <DayPill
-        key={day.toISOString()}
-        date={day}
-        selected={isSameDay(day, selectedDate)}
-        onPress={() => onSelectDate(day)}
-      />
-    ));
+    weekDays.map((day) => {
+      const selected = isSameDay(day, selectedDate);
+      const isToday = isSameDay(day, today);
+
+      return (
+        <DayPill
+          key={day.toISOString()}
+          date={day}
+          selected={selected}
+          today={isToday && !selected}
+          onPress={() => onSelectDate(day)}
+        />
+      );
+    });
 
   const renderWeek = (weekDays: Date[]) => (
     <View
@@ -242,19 +275,15 @@ export function WeekStrip({
   return (
     <View className={styles.root({ className })}>
       <View className={styles.header()}>
-        {showMonthYear ? (
-          <Text className={styles.monthLabel()}>
-            {formatMonthYear(selectedDate)}
-          </Text>
-        ) : (
-          <View />
-        )}
-        {!isToday ? (
+        <Text className={styles.monthLabel()}>
+          {formatMonthYear(visibleWeekStart)}
+        </Text>
+        {showTodayButton ? (
           <Button
             size="sm"
             variant="secondary"
             accessibilityLabel="Jump to today"
-            onPress={() => onSelectDate(today)}
+            onPress={handleTodayPress}
           >
             Today
           </Button>
