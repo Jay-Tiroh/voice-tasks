@@ -2,8 +2,10 @@ import "react-native-gesture-handler";
 import "../global.css";
 
 import { Stack } from "expo-router";
+import { useEffect } from "react";
 
 import { AppProviders } from "@/core/providers/AppProviders";
+import { restoreThemePreference } from "@/core/theme";
 import { useOnboardingStore } from "@/features/onboarding";
 import {
   initializeNotifications,
@@ -16,6 +18,10 @@ export default function RootLayout() {
   const hasOnboarded = useOnboardingStore((state) => state.hasOnboarded);
 
   useNotificationNavigation();
+
+  useEffect(() => {
+    restoreThemePreference();
+  }, []);
 
   return (
     <AppProviders>

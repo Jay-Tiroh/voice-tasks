@@ -7,10 +7,7 @@ import { type ReactNode, useEffect } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { restoreThemePreference, useNavigationTheme } from "@/core/theme";
-
-// Apply the persisted preference before the first screen renders.
-restoreThemePreference();
+import { useNavigationTheme } from "@/core/theme";
 
 type AppProvidersProps = {
   children: ReactNode;

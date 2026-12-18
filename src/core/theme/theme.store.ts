@@ -27,7 +27,8 @@ export const useThemePreferenceStore = create<ThemePreferenceState>((set) => ({
 
 /**
  * Synchronously restores the persisted preference and applies it to Uniwind.
- * Call this at module scope in the root layout, before the first screen renders.
+ * Call this from a useEffect in the root layout so it never runs during
+ * server rendering.
  */
 export const restoreThemePreference = (): ThemePreference => {
   const preference = getStoredThemePreference();
