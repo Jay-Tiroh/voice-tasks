@@ -84,19 +84,23 @@ export function InboxSection({
         easing: "easeOut",
       } as const);
 
+  if (tasks.length === 0) {
+    return null;
+  }
+
   return (
     <View className={styles.root()}>
       <Pressable
         onPress={handleToggle}
         accessible
         accessibilityRole="button"
-        accessibilityLabel={`Inbox, ${tasks.length} undated ${
+        accessibilityLabel={`Unscheduled, ${tasks.length} undated ${
           tasks.length === 1 ? "task" : "tasks"
         }`}
         accessibilityState={{ expanded }}
         className={styles.trigger()}
       >
-        <Text className={styles.label()}>Inbox</Text>
+        <Text className={styles.label()}>Unscheduled</Text>
         <Text className={styles.count()}>{tasks.length}</Text>
         <EaseView
           className={styles.chevron()}
@@ -107,7 +111,7 @@ export function InboxSection({
         </EaseView>
       </Pressable>
 
-      {contentMounted && tasks.length > 0 ? (
+      {contentMounted ? (
         <EaseView
           className={styles.tasks()}
           initialAnimate={{ opacity: 0, translateY: -6 }}

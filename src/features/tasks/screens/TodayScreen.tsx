@@ -154,7 +154,7 @@ export function TodayScreen() {
   const greeting = getGreeting(now);
   const selectedDayLabel = formatSelectedDayLabel(selectedDate, now);
   const emptyMessage = selectedIsToday
-    ? "Nothing for today. Hold the mic and say it."
+    ? "Nothing for today. Tap + to add one."
     : `Nothing for ${selectedDayLabel}. Hold the mic and say it.`;
   const handleSearchPress = () => undefined;
 
