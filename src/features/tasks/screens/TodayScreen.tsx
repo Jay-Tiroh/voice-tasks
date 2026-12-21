@@ -5,6 +5,7 @@ import { AppState, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 
+import { FloorCard } from "@/features/habits";
 import {
   AppText,
   HeaderBackdrop,
@@ -217,6 +218,10 @@ export function TodayScreen() {
             />
           </View>
         </HeaderBackdrop>
+
+        <View style={{ marginHorizontal: 18, marginTop: 18 }}>
+          <FloorCard />
+        </View>
 
         <View className="mt-6 gap-5 px-5">
           {overdueTasks.length > 0 ? (
