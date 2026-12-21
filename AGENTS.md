@@ -54,6 +54,17 @@ Docs: https://docs.expo.dev/eas/index.md
 - If there are unrelated uncommitted changes, leave them and tell me.
 - Don't push, merge into `main`, amend or force anything unless I ask.
 
+## Publishing
+
+After implementing a feature:
+
+1. Run `npx tsc --noEmit` and `npx expo lint`. Don't publish if either fails.
+2. Commit to dev.
+3. Publish to the preview build:
+   eas update --branch preview --environment preview --message "<short description of the feature>"
+If the change touches native code (a new native package, a config plugin or native settings in app.json), don't publish. Tell me a new preview build is needed. Don't start an EAS build yourself.
+If publishing fails, report the error.
+
 ## Project structure
 
 ```text
