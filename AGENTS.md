@@ -60,10 +60,21 @@ After implementing a feature:
 
 1. Run `npx tsc --noEmit` and `npx expo lint`. Don't publish if either fails.
 2. Commit to dev.
-3. Publish to the preview build:
-   eas update --branch preview --environment preview --message "<short description of the feature>"
+3. Publish to the preview build (Android only):
+   eas update --branch preview --environment preview --platform android --message "<short description of the feature>"
 If the change touches native code (a new native package, a config plugin or native settings in app.json), don't publish. Tell me a new preview build is needed. Don't start an EAS build yourself.
 If publishing fails, report the error.
+
+## Platform: Android only
+
+- This app is developed for Android. Ignore iOS unless I explicitly ask for it.
+- Don't run or suggest iOS builds, prebuilds, simulators or iOS-specific testing.
+- Publish updates for Android only:
+  eas update --branch preview --environment preview --platform android --message "<short description>"
+  This replaces any earlier publish command in this file.
+- Don't add iOS-only code, config or dependencies, and don't spend time on iOS-only bugs or warnings.
+- Don't delete existing iOS config or break shared code on purpose. Keep cross-platform code where it costs nothing extra.
+- In reports, don't list untested iOS behaviour as an open issue.
 
 ## Project structure
 
