@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { MagnifyingGlass } from "phosphor-react-native";
-import { useMemo, useState } from "react";
-import { View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppState, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 
@@ -51,10 +51,74 @@ export function TodayScreen() {
   const tasks = useTasksStore((state) => state.tasks);
   const addTask = useTasksStore((state) => state.addTask);
   const toggleTask = useTasksStore((state) => state.toggleTask);
-  const [now] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() =>
     startOfDay(new Date()),
   );
+  const todayRef = useRef(startOfDay(now));
+
+  const refreshNow = useCallback(() => {
+    const nextNow = new Date();
+    const nextToday = startOfDay(nextNow);
+    const previousToday = todayRef.current;
+
+    if (!isSameDay(previousToday, nextToday)) {
+      setSelectedDate((selected) =>
+        isSameDay(selected, previousToday) ? nextToday : selected,
+      );
+      todayRef.current = nextToday;
+    }
+
+    setNow(nextNow);
+  }, []);
+
+  useEffect(() => {
+    let midnightTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearMidnightTimer = () => {
+      if (midnightTimer !== null) {
+        clearTimeout(midnightTimer);
+        midnightTimer = null;
+      }
+    };
+
+    const scheduleMidnightRefresh = () => {
+      clearMidnightTimer();
+
+      const current = new Date();
+      const nextMidnight = new Date(
+        current.getFullYear(),
+        current.getMonth(),
+        current.getDate() + 1,
+        0,
+        0,
+        0,
+        0,
+      );
+
+      midnightTimer = setTimeout(
+        () => {
+          refreshNow();
+          scheduleMidnightRefresh();
+        },
+        Math.max(0, nextMidnight.getTime() - current.getTime()),
+      );
+    };
+
+    scheduleMidnightRefresh();
+
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        refreshNow();
+        scheduleMidnightRefresh();
+      }
+    });
+
+    return () => {
+      clearMidnightTimer();
+      subscription.remove();
+    };
+  }, [refreshNow]);
   const [addSheetVisible, setAddSheetVisible] = useState(false);
   const [recordModalVisible, setRecordModalVisible] = useState(false);
   const [foreground] = useCSSVariable(["--color-foreground"]) as [string];
