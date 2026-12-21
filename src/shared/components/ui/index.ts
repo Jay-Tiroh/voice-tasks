@@ -1,4 +1,5 @@
 export { AppText, type AppTextProps } from "./AppText";
+export { AppToast } from "./AppToast";
 export {
   Button,
   type ButtonProps,

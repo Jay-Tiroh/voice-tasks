@@ -8,6 +8,7 @@ import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { useNavigationTheme } from "@/core/theme";
+import { AppToast } from "@/shared/components/ui";
 
 type AppProvidersProps = {
   children: ReactNode;
@@ -40,6 +41,7 @@ export function AppProviders({ children }: AppProvidersProps) {
           </View>
         </BottomSheetModalProvider>
       </ThemeProvider>
+      <AppToast />
     </GestureHandlerRootView>
   );
 }

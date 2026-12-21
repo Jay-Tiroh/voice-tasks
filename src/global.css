@@ -35,6 +35,7 @@
             --color-header-tint: #cdebdd;
             --color-late: #c2553b;
             --color-success: #2f855a;
+            --color-warning: #b45309;
             --color-priority-high: #c2553b;
             --color-priority-medium: #3b6fd9;
             --color-priority-low: #6b7280;
@@ -55,6 +56,7 @@
             --color-header-tint: #1c3a31;
             --color-late: #f08a6f;
             --color-success: #6dd3a3;
+            --color-warning: #f0b86f;
             --color-priority-high: #f08a6f;
             --color-priority-medium: #8faef5;
             --color-priority-low: #a2a3ad;
