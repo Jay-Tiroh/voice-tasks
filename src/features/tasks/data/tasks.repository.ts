@@ -1,85 +1,178 @@
-import type { Task, TaskChanges } from "../types/task.types";
+import { mmkv } from "@/core/storage/mmkv";
 
-const atTime = (dayOffset: number, hours: number, minutes = 0) => {
-  const date = new Date();
+import type { Task, TaskChanges, TaskPriority } from "../types/task.types";
 
-  date.setDate(date.getDate() + dayOffset);
-  date.setHours(hours, minutes, 0, 0);
+const STORAGE_KEY = "tasks";
+const CORRUPT_BACKUP_KEY = "tasks.corrupt";
+const SCHEMA_VERSION = 1;
 
-  return date.toISOString();
+type StoredTasksEnvelope = {
+  version: number;
+  tasks: Task[];
 };
 
-type SeedTask = Omit<Task, "notes" | "priority" | "tags"> &
-  Partial<Pick<Task, "notes" | "priority" | "tags">>;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
-const createSeedTasks = (): Task[] =>
-  (
-    [
-      {
-        id: "seed-submit-logbook",
-        title: "Submit logbook",
-        dueAt: atTime(-1, 17),
-        hasTime: true,
-        done: false,
-        createdAt: atTime(-2, 9),
-      },
-      {
-        id: "seed-call-tunde",
-        title: "Call Tunde",
-        dueAt: atTime(0, 15),
-        hasTime: true,
-        done: false,
-        createdAt: atTime(-1, 9),
-      },
-      {
-        id: "seed-buy-data",
-        title: "Buy data",
-        dueAt: atTime(0, 18),
-        hasTime: true,
-        done: false,
-        createdAt: atTime(-1, 9, 5),
-      },
-      {
-        id: "seed-morning-walk",
-        title: "Morning walk",
-        dueAt: atTime(0, 8),
-        hasTime: true,
-        done: true,
-        createdAt: atTime(-1, 9, 10),
-      },
-      {
-        id: "seed-book-dentist",
-        title: "Book dentist appointment",
-        dueAt: null,
-        hasTime: false,
-        done: false,
-        createdAt: atTime(-1, 10),
-      },
-      {
-        id: "seed-plan-weekend",
-        title: "Plan weekend",
-        dueAt: null,
-        hasTime: false,
-        done: false,
-        createdAt: atTime(-1, 10, 5),
-      },
-      {
-        id: "seed-read-pages",
-        title: "Read 20 pages",
-        dueAt: null,
-        hasTime: false,
-        done: false,
-        createdAt: atTime(-1, 10, 10),
-      },
-    ] satisfies SeedTask[]
-  ).map((task) => ({
-    notes: "",
-    priority: "medium",
-    tags: [],
-    ...task,
-  }));
+const isTaskPriority = (value: unknown): value is TaskPriority =>
+  value === "low" || value === "medium" || value === "high";
+
+const isValidDateString = (value: string): boolean =>
+  !Number.isNaN(new Date(value).getTime());
+
+const parseTask = (value: unknown): Task | null => {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  const { id, title, notes, dueAt, hasTime, priority, tags, done, createdAt } =
+    value;
+
+  if (typeof id !== "string" || id.trim().length === 0) {
+    return null;
+  }
+
+  if (typeof title !== "string" || typeof notes !== "string") {
+    return null;
+  }
+
+  if (
+    dueAt !== null &&
+    (typeof dueAt !== "string" || !isValidDateString(dueAt))
+  ) {
+    return null;
+  }
+
+  if (typeof hasTime !== "boolean") {
+    return null;
+  }
+
+  if (!isTaskPriority(priority)) {
+    return null;
+  }
+
+  if (
+    !Array.isArray(tags) ||
+    !tags.every((tag): tag is string => typeof tag === "string")
+  ) {
+    return null;
+  }
+
+  if (typeof done !== "boolean") {
+    return null;
+  }
+
+  if (typeof createdAt !== "string" || !isValidDateString(createdAt)) {
+    return null;
+  }
+
+  return {
+    id: id.trim(),
+    title,
+    notes,
+    dueAt: dueAt as string | null,
+    hasTime,
+    priority,
+    tags: [...tags],
+    done,
+    createdAt,
+  };
+};
+
+const extractRawTasks = (parsed: unknown): unknown[] | null => {
+  // Version 0 was an unversioned array of tasks.
+  if (Array.isArray(parsed)) {
+    return parsed;
+  }
+
+  if (!isRecord(parsed)) {
+    return null;
+  }
+
+  const { version, tasks } = parsed;
+
+  if (typeof version !== "number" || !Array.isArray(tasks)) {
+    return null;
+  }
+
+  if (version < 0 || version > SCHEMA_VERSION) {
+    return null;
+  }
+
+  return tasks;
+};
+
+const parseStoredRaw = (raw: string): Task[] | null => {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    return null;
+  }
+
+  const rawTasks = extractRawTasks(parsed);
+
+  if (!rawTasks) {
+    return null;
+  }
+
+  const tasks: Task[] = [];
+  const seenIds = new Set<string>();
+
+  for (const item of rawTasks) {
+    const task = parseTask(item);
+
+    if (!task || seenIds.has(task.id)) {
+      return null;
+    }
+
+    seenIds.add(task.id);
+    tasks.push(task);
+  }
+
+  return tasks;
+};
+
+const quarantineCorruptData = (raw: string) => {
+  const existingBackup = mmkv.getString(CORRUPT_BACKUP_KEY);
+
+  if (existingBackup !== raw) {
+    mmkv.set(CORRUPT_BACKUP_KEY, raw);
+  }
+
+  console.warn(
+    "[tasks] Stored tasks could not be read; preserved a backup and started with an empty list.",
+  );
+};
 
 const cloneTask = (task: Task): Task => ({ ...task, tags: [...task.tags] });
+
+const readTasks = (): Task[] => {
+  const raw = mmkv.getString(STORAGE_KEY);
+
+  if (!raw) {
+    return [];
+  }
+
+  const tasks = parseStoredRaw(raw);
+
+  if (tasks === null) {
+    quarantineCorruptData(raw);
+    return [];
+  }
+
+  return tasks.map(cloneTask);
+};
+
+const writeTasks = (tasks: Task[]) => {
+  const envelope: StoredTasksEnvelope = {
+    version: SCHEMA_VERSION,
+    tasks: tasks.map(cloneTask),
+  };
+
+  mmkv.set(STORAGE_KEY, JSON.stringify(envelope));
+};
 
 export type TasksRepository = {
   list: () => Task[];
@@ -89,22 +182,19 @@ export type TasksRepository = {
   remove: (id: string) => boolean;
 };
 
-let tasks: Task[] = createSeedTasks();
-
 export const tasksRepository: TasksRepository = {
-  list: () => tasks.map(cloneTask),
-  get: (id) => {
-    const task = tasks.find((item) => item.id === id);
-
-    return task ? cloneTask(task) : undefined;
-  },
+  list: () => readTasks(),
+  get: (id) => readTasks().find((task) => task.id === id),
   create: (task) => {
-    tasks = [...tasks, cloneTask(task)];
+    const current = readTasks();
+
+    writeTasks([...current, cloneTask(task)]);
   },
   update: (id, changes) => {
+    const current = readTasks();
     let updated: Task | undefined;
 
-    tasks = tasks.map((task) => {
+    const next = current.map((task) => {
       if (task.id !== id) {
         return task;
       }
@@ -118,14 +208,24 @@ export const tasksRepository: TasksRepository = {
       return updated;
     });
 
-    return updated ? cloneTask(updated) : undefined;
+    if (!updated) {
+      return undefined;
+    }
+
+    writeTasks(next);
+
+    return cloneTask(updated);
   },
   remove: (id) => {
-    const nextTasks = tasks.filter((task) => task.id !== id);
-    const removed = nextTasks.length !== tasks.length;
+    const current = readTasks();
+    const next = current.filter((task) => task.id !== id);
 
-    tasks = nextTasks;
+    if (next.length === current.length) {
+      return false;
+    }
 
-    return removed;
+    writeTasks(next);
+
+    return true;
   },
 };

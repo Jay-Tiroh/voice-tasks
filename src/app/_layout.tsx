@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { AppProviders } from "@/core/providers/AppProviders";
 import { restoreThemePreference } from "@/core/theme";
 import { useOnboardingStore } from "@/features/onboarding";
+import { reconcileTaskRemindersOnStartupAsync } from "@/features/tasks";
 import {
   initializeNotifications,
   useNotificationNavigation,
@@ -21,6 +22,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     restoreThemePreference();
+    void reconcileTaskRemindersOnStartupAsync();
   }, []);
 
   return (

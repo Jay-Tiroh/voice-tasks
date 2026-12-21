@@ -29,3 +29,4 @@ export {
   startOfDay,
   startOfMonth,
 } from "./utils/task-date";
+export { reconcileTaskRemindersOnStartupAsync } from "./utils/task-reminders";

@@ -306,16 +306,20 @@ export function snoozeTaskReminderAsync(
 }
 
 /**
- * Reconciles persisted identifiers with notifications currently scheduled in
- * the OS. Rebuilds the lookup map and cancels duplicate pending reminders for
- * the same task and kind, without creating new notifications.
+ * Reconciles scheduled notifications with the saved task list. Cancels
+ * reminders for missing or completed tasks, removes duplicates, and schedules
+ * missing reminders for future timed tasks. Never prompts for permission.
  */
-export function reconcileTaskRemindersAsync(): Promise<void> {
+export function reconcileTaskRemindersAsync(
+  tasks: ReminderTask[],
+): Promise<void> {
   return enqueueOperation(async () => {
     try {
+      const tasksById = new Map(tasks.map((task) => [task.id, task]));
       const scheduled = await Notifications.getAllScheduledNotificationsAsync();
       const records: Record<string, TaskNotificationRecord> = {};
-      const duplicates: string[] = [];
+      const identifiersToCancel = new Set<string>();
+      const removedTaskIds = new Set<string>();
 
       for (const request of scheduled) {
         const data = getReminderDataFromContent(request.content);
@@ -324,16 +328,24 @@ export function reconcileTaskRemindersAsync(): Promise<void> {
           continue;
         }
 
+        const task = tasksById.get(data.taskId);
+
+        if (!task || task.done) {
+          identifiersToCancel.add(request.identifier);
+          removedTaskIds.add(data.taskId);
+          continue;
+        }
+
         const record = records[data.taskId] ?? {};
 
         if (data.kind === "snoozed") {
           if (record.snoozedId) {
-            duplicates.push(request.identifier);
+            identifiersToCancel.add(request.identifier);
           } else {
             record.snoozedId = request.identifier;
           }
         } else if (record.reminderId) {
-          duplicates.push(request.identifier);
+          identifiersToCancel.add(request.identifier);
         } else {
           record.reminderId = request.identifier;
         }
@@ -341,11 +353,68 @@ export function reconcileTaskRemindersAsync(): Promise<void> {
         records[data.taskId] = record;
       }
 
-      for (const identifier of duplicates) {
+      for (const identifier of identifiersToCancel) {
         await cancelIdentifier(identifier);
       }
 
+      for (const task of tasks) {
+        if (task.done) {
+          removedTaskIds.add(task.id);
+        }
+      }
+
+      for (const taskId of removedTaskIds) {
+        await dismissPresentedForTask(taskId);
+      }
+
       replaceTaskNotificationRecords(records);
+
+      let permissionGranted: boolean | null = null;
+
+      for (const task of tasks) {
+        if (task.done) {
+          continue;
+        }
+
+        const record = records[task.id];
+
+        if (record?.reminderId || record?.snoozedId) {
+          continue;
+        }
+
+        const dueDate = getFutureDueDate(task);
+
+        if (!dueDate) {
+          continue;
+        }
+
+        if (permissionGranted === null) {
+          permissionGranted = await hasNotificationPermissionAsync();
+        }
+
+        if (!permissionGranted) {
+          continue;
+        }
+
+        try {
+          const identifier = await scheduleNotificationInternal(
+            {
+              taskId: task.id,
+              taskTitle: task.title,
+              taskNotes: task.notes,
+            },
+            dueDate,
+            "reminder",
+          );
+
+          setTaskNotificationRecord(task.id, { reminderId: identifier });
+        } catch (error) {
+          console.warn(
+            `[notifications] Failed to schedule reminder for task "${task.id}".`,
+            error,
+          );
+        }
+      }
     } catch (error) {
       console.warn(
         "[notifications] Failed to reconcile scheduled notifications.",

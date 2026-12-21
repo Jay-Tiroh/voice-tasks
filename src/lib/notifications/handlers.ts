@@ -2,11 +2,13 @@ import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
 import { Platform } from "react-native";
 
-import { ensureNotificationCategoryAsync, ensureNotificationChannelAsync } from "./channels";
+import {
+  ensureNotificationCategoryAsync,
+  ensureNotificationChannelAsync,
+} from "./channels";
 import { getReminderDataFromContent } from "./payload";
 import {
   dismissTaskNotificationAsync,
-  reconcileTaskRemindersAsync,
   snoozeTaskReminderAsync,
 } from "./scheduler";
 import {
@@ -16,9 +18,7 @@ import {
 } from "./types";
 
 export type NotificationResponseOutcome =
-  | { type: "open"; taskId: string }
-  | { type: "handled" }
-  | { type: "ignored" };
+  { type: "open"; taskId: string } | { type: "handled" } | { type: "ignored" };
 
 export type HandleNotificationResponseOptions = {
   allowOpenTask?: boolean;
@@ -181,7 +181,6 @@ export function ensureNotificationSetupAsync(): Promise<void> {
     await ensureNotificationChannelAsync();
     await ensureNotificationCategoryAsync();
     await ensureBackgroundNotificationTaskAsync();
-    await reconcileTaskRemindersAsync();
   })().finally(() => {
     setupPromise = null;
   });

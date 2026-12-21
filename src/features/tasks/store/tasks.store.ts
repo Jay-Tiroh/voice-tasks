@@ -23,14 +23,22 @@ type TasksState = {
 
 const hasFutureReminder = (task: Task) => getFutureDueDate(task) !== null;
 
-const createTaskId = () =>
-  `task-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const createTaskId = (existingIds: ReadonlySet<string>) => {
+  let id = "";
+
+  do {
+    id = `task-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  } while (existingIds.has(id));
+
+  return id;
+};
 
 export const useTasksStore = create<TasksState>((set) => ({
   tasks: tasksRepository.list(),
   addTask: (draft, options) => {
+    const existingIds = new Set(tasksRepository.list().map((task) => task.id));
     const task: Task = {
-      id: createTaskId(),
+      id: createTaskId(existingIds),
       title: draft.title,
       notes: draft.notes ?? "",
       dueAt: draft.dueAt,
