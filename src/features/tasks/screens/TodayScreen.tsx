@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 
 import { FloorCard } from "@/features/habits";
+import { RecordTaskModal, type VoiceDraft } from "@/features/voice";
 import {
   AppText,
   HeaderBackdrop,
@@ -18,8 +19,8 @@ import {
 import { AddTaskSheet } from "../components/AddTaskSheet";
 import { CaptureFab } from "../components/CaptureFab";
 import { InboxSection } from "../components/InboxSection";
-import { RecordTaskModal } from "../components/RecordTaskModal";
 import { TaskListItem } from "../components/TaskListItem";
+import { VoiceTaskScheduleEditor } from "../components/VoiceTaskScheduleEditor";
 import { WeekStrip } from "../components/WeekStrip";
 import { useTasksStore } from "../store/tasks.store";
 import type { TaskDraft } from "../types/task.types";
@@ -163,6 +164,10 @@ export function TodayScreen() {
     addTask(draft);
   };
 
+  const handleSaveVoiceTask = (draft: VoiceDraft) => {
+    addTask(draft);
+  };
+
   const handleOpenTask = (taskId: string) => {
     router.push({ pathname: "/task/[id]", params: { id: taskId } });
   };
@@ -282,6 +287,8 @@ export function TodayScreen() {
       <RecordTaskModal
         visible={recordModalVisible}
         onClose={() => setRecordModalVisible(false)}
+        onSave={handleSaveVoiceTask}
+        ScheduleEditor={VoiceTaskScheduleEditor}
       />
     </View>
   );

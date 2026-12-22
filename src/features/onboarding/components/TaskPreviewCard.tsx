@@ -36,8 +36,9 @@ export function TaskPreviewCard({ task, className }: TaskPreviewCardProps) {
     "--color-primary",
     "--color-foreground-muted",
   ]) as [string, string];
-  const dateLabel = formatTaskDate(task.dueAt);
-  const timeLabel = formatTaskTime(task.dueAt);
+  const dateLabel = task.dueAt ? formatTaskDate(task.dueAt) : "Unscheduled";
+  const timeLabel =
+    task.dueAt && task.hasTime ? formatTaskTime(task.dueAt) : null;
 
   return (
     <EaseView
@@ -50,7 +51,11 @@ export function TaskPreviewCard({ task, className }: TaskPreviewCardProps) {
           : { type: "spring", damping: 18, stiffness: 220, mass: 0.9 }
       }
       accessible
-      accessibilityLabel={`Task: ${task.title}, ${dateLabel} at ${timeLabel}`}
+      accessibilityLabel={
+        timeLabel
+          ? `Task: ${task.title}, ${dateLabel} at ${timeLabel}`
+          : `Task: ${task.title}, ${dateLabel}`
+      }
     >
       <View className={styles.header()}>
         <View
@@ -79,12 +84,14 @@ export function TaskPreviewCard({ task, className }: TaskPreviewCardProps) {
             {dateLabel}
           </AppText>
         </View>
-        <View className={styles.metaItem()}>
-          <Ionicons name="time-outline" size={16} color={muted} />
-          <AppText variant="label" tone="muted">
-            {timeLabel}
-          </AppText>
-        </View>
+        {timeLabel ? (
+          <View className={styles.metaItem()}>
+            <Ionicons name="time-outline" size={16} color={muted} />
+            <AppText variant="label" tone="muted">
+              {timeLabel}
+            </AppText>
+          </View>
+        ) : null}
       </View>
     </EaseView>
   );

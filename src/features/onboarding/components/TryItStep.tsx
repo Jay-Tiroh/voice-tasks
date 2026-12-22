@@ -4,29 +4,26 @@ import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 
 import type { TaskDraft } from "@/features/tasks";
+import {
+  formatVoiceLocale,
+  MicButton,
+  useVoiceCapture,
+  VoiceIssuePanel,
+} from "@/features/voice";
 import { AppText, Button, Card, TextField } from "@/shared/components/ui";
 
-import { MicButton } from "../components/MicButton";
 import { OnboardingStepLayout } from "../components/OnboardingStepLayout";
 import { TaskPreviewCard } from "../components/TaskPreviewCard";
 import { SUGGESTED_PHRASE } from "../constants/onboarding.constants";
-import { useVoiceTaskTrial } from "../hooks/useVoiceTaskTrial";
 
 export type TryItStepProps = {
   onContinue: (task: TaskDraft) => void;
 };
 
 export function TryItStep({ onContinue }: TryItStepProps) {
+  const capture = useVoiceCapture();
+  const [typedMode, setTypedMode] = useState(false);
   const [typedPhrase, setTypedPhrase] = useState("");
-  const {
-    status,
-    task,
-    permissionDenied,
-    startListening,
-    stopListening,
-    submitTyped,
-    reset,
-  } = useVoiceTaskTrial();
   const [primaryForeground, muted] = useCSSVariable([
     "--color-primary-foreground",
     "--color-foreground-muted",
@@ -34,10 +31,35 @@ export function TryItStep({ onContinue }: TryItStepProps) {
 
   const handleReset = () => {
     setTypedPhrase("");
-    reset();
+    setTypedMode(false);
+    capture.cancel();
   };
 
-  if (status === "result" && task) {
+  const handleTypeInstead = () => {
+    capture.cancel();
+    setTypedPhrase("");
+    setTypedMode(true);
+  };
+
+  const handleUseVoiceInstead = () => {
+    capture.cancel();
+    setTypedPhrase("");
+    setTypedMode(false);
+  };
+
+  const handleTypedSubmit = () => {
+    if (!typedPhrase.trim()) {
+      return;
+    }
+
+    capture.submitTyped(typedPhrase);
+    setTypedPhrase("");
+    setTypedMode(false);
+  };
+
+  const draft = capture.draft;
+
+  if (capture.status === "draft" && draft) {
     return (
       <OnboardingStepLayout
         footer={
@@ -51,7 +73,7 @@ export function TryItStep({ onContinue }: TryItStepProps) {
                   color={primaryForeground}
                 />
               }
-              onPress={() => onContinue(task)}
+              onPress={() => onContinue(draft)}
             >
               Continue
             </Button>
@@ -70,19 +92,22 @@ export function TryItStep({ onContinue }: TryItStepProps) {
               {"Here's how it will look on your list."}
             </AppText>
           </View>
-          <TaskPreviewCard task={task} />
+          {capture.notice ? (
+            <AppText variant="caption" tone="muted" className="text-center">
+              {capture.notice}
+            </AppText>
+          ) : null}
+          <TaskPreviewCard task={draft} />
         </View>
       </OnboardingStepLayout>
     );
   }
 
-  const micState =
-    status === "processing"
-      ? "processing"
-      : status === "listening"
-        ? "listening"
-        : "idle";
-  const isProcessing = status === "processing";
+  const isListening = capture.status === "listening";
+  const isBusy =
+    capture.status === "preparing" || capture.status === "processing";
+  const micState = isListening ? "listening" : isBusy ? "processing" : "idle";
+  const hasIssue = capture.issue !== null && capture.status === "idle";
 
   return (
     <OnboardingStepLayout keyboardAvoiding>
@@ -111,46 +136,55 @@ export function TryItStep({ onContinue }: TryItStepProps) {
         </AppText>
       </Card>
 
-      {permissionDenied ? (
+      {typedMode ? (
         <View className="w-full gap-3">
           <TextField
             label="Task phrase"
             value={typedPhrase}
             onChangeText={setTypedPhrase}
             placeholder={SUGGESTED_PHRASE}
-            helper="Mic access is off. Type the phrase instead."
+            helper="Date and time words are removed from the title."
             leftIcon={
               <Ionicons name="create-outline" size={18} color={muted} />
             }
             autoFocus
             returnKeyType="done"
-            onSubmitEditing={() => submitTyped(typedPhrase)}
-            disabled={isProcessing}
+            onSubmitEditing={handleTypedSubmit}
+            disabled={isBusy}
           />
           <Button
             fullWidth
-            loading={isProcessing}
-            disabled={typedPhrase.trim().length === 0 || isProcessing}
-            onPress={() => submitTyped(typedPhrase)}
+            loading={isBusy}
+            disabled={typedPhrase.trim().length === 0 || isBusy}
+            onPress={handleTypedSubmit}
           >
             Make task
           </Button>
+          <Button variant="ghost" size="sm" onPress={handleUseVoiceInstead}>
+            Use voice instead
+          </Button>
         </View>
+      ) : hasIssue && capture.issue ? (
+        <VoiceIssuePanel
+          issue={capture.issue}
+          onRetry={() => void capture.startListening()}
+          onType={handleTypeInstead}
+        />
       ) : (
-        <View className="items-center gap-3 py-2">
+        <View className="w-full items-center gap-3 py-2">
           <MicButton
             state={micState}
             onPress={
-              status === "listening"
-                ? stopListening
-                : status === "idle"
-                  ? startListening
+              isListening
+                ? capture.stopListening
+                : capture.status === "idle"
+                  ? () => void capture.startListening()
                   : undefined
             }
             accessibilityLabel={
-              status === "listening"
+              isListening
                 ? "Stop listening"
-                : status === "processing"
+                : isBusy
                   ? "Making your task"
                   : "Start recording a task"
             }
@@ -159,22 +193,38 @@ export function TryItStep({ onContinue }: TryItStepProps) {
           <View className="items-center gap-0.5">
             <AppText
               variant="label"
-              tone={status === "idle" ? "default" : "primary"}
+              tone={capture.status === "idle" ? "default" : "primary"}
             >
-              {status === "idle"
+              {capture.status === "idle"
                 ? "Tap to speak"
-                : status === "listening"
+                : isListening
                   ? "Listening…"
-                  : "Making your task…"}
+                  : capture.status === "processing"
+                    ? "Finishing…"
+                    : "Getting ready…"}
             </AppText>
             <AppText variant="caption" tone="muted" className="text-center">
-              {status === "idle"
-                ? "We only ask for the mic when you tap."
-                : status === "listening"
-                  ? "Say the phrase above."
-                  : "Transcribing and finding the time."}
+              {capture.status === "idle"
+                ? "Speech stays on this device."
+                : isListening
+                  ? formatVoiceLocale(capture.locale, capture.localeFallback)
+                  : capture.status === "processing"
+                    ? "Transcribing on this device."
+                    : "Checking on-device speech."}
             </AppText>
           </View>
+
+          {capture.transcript ? (
+            <Card variant="muted" padding="md" className="w-full">
+              <AppText variant="body" className="text-center">
+                {capture.transcript}
+              </AppText>
+            </Card>
+          ) : null}
+
+          <Button variant="ghost" size="sm" onPress={handleTypeInstead}>
+            Type instead
+          </Button>
         </View>
       )}
     </OnboardingStepLayout>
