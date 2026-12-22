@@ -1,11 +1,12 @@
-import { useRef, type ComponentRef } from "react";
-import { ScrollView, View } from "react-native";
+import { useState } from "react";
+import { View, type LayoutChangeEvent } from "react-native";
 import { useCSSVariable } from "uniwind";
 
 import { AppText } from "@/shared/components/ui";
 
 import type { DayLog } from "../types";
 import {
+  HEATMAP_WEEKS,
   buildHeatmapWeeks,
   getCompletionStats,
   type HeatmapLevel,
@@ -18,9 +19,9 @@ const LEVEL_OPACITY: Record<HeatmapLevel, number> = {
   3: 1,
 };
 
-const CELL_SIZE = 13;
 const CELL_RADIUS = 3;
 const CELL_GAP = 3;
+const DAYS_PER_WEEK = 7;
 
 export type HeatmapCardProps = {
   todayKey: string;
@@ -35,13 +36,23 @@ export function HeatmapCard({
   logs,
   startDate,
 }: HeatmapCardProps) {
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [gridWidth, setGridWidth] = useState(0);
   const [success, surfaceMuted] = useCSSVariable([
     "--color-success",
     "--color-surface-muted",
   ]) as [string, string];
   const weeks = buildHeatmapWeeks(todayKey, logs);
   const stats = getCompletionStats(todayKey, startDate, logs);
+  const squareSize =
+    gridWidth > 0
+      ? (gridWidth - CELL_GAP * (HEATMAP_WEEKS - 1)) / HEATMAP_WEEKS
+      : 0;
+
+  const handleGridLayout = (event: LayoutChangeEvent) => {
+    const nextWidth = event.nativeEvent.layout.width;
+
+    setGridWidth((current) => (current === nextWidth ? current : nextWidth));
+  };
 
   return (
     <View className="gap-3 rounded-[22px] bg-surface p-4">
@@ -49,36 +60,55 @@ export function HeatmapCard({
         Last 18 weeks
       </AppText>
 
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        onLayout={() => scrollRef.current?.scrollToEnd({ animated: false })}
-        onContentSizeChange={() =>
-          scrollRef.current?.scrollToEnd({ animated: false })
-        }
-        contentContainerStyle={{ gap: CELL_GAP }}
-      >
-        {weeks.map((week) => (
-          <View key={week.key} style={{ gap: CELL_GAP }}>
-            {week.days.map((day) => (
-              <View
-                key={day.key}
-                accessible={false}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                style={{
-                  width: CELL_SIZE,
-                  height: CELL_SIZE,
-                  borderRadius: CELL_RADIUS,
-                  backgroundColor: day.level === 0 ? surfaceMuted : success,
-                  opacity: LEVEL_OPACITY[day.level],
-                }}
-              />
+      <View className="w-full" onLayout={handleGridLayout}>
+        {gridWidth > 0 ? (
+          <View className="flex-row" style={{ gap: CELL_GAP }}>
+            {weeks.map((week) => (
+              <View key={week.key} style={{ gap: CELL_GAP }}>
+                {week.days.map((day) => (
+                  <View
+                    key={day.key}
+                    accessible={false}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={{
+                      width: squareSize,
+                      height: squareSize,
+                      borderRadius: CELL_RADIUS,
+                      backgroundColor: day.level === 0 ? surfaceMuted : success,
+                      opacity: LEVEL_OPACITY[day.level],
+                    }}
+                  />
+                ))}
+              </View>
             ))}
           </View>
-        ))}
-      </ScrollView>
+        ) : (
+          <View
+            className="w-full flex-row"
+            style={{ gap: CELL_GAP }}
+            pointerEvents="none"
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {Array.from({ length: HEATMAP_WEEKS }).map((_, columnIndex) => (
+              <View
+                key={columnIndex}
+                className="flex-1"
+                style={{ gap: CELL_GAP }}
+              >
+                {Array.from({ length: DAYS_PER_WEEK }).map((__, rowIndex) => (
+                  <View
+                    key={rowIndex}
+                    style={{ width: "100%", aspectRatio: 1, opacity: 0 }}
+                  />
+                ))}
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
 
       <AppText className="font-lexend-medium text-[13px] text-foreground-muted">
         {habitsCount === 0
