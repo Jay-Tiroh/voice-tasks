@@ -164,8 +164,8 @@ export function TodayScreen() {
     addTask(draft);
   };
 
-  const handleSaveVoiceTask = (draft: VoiceDraft) => {
-    addTask(draft);
+  const handleSaveVoiceTasks = (drafts: VoiceDraft[]) => {
+    drafts.forEach((draft) => addTask(draft));
   };
 
   const handleOpenTask = (taskId: string) => {
@@ -287,7 +287,7 @@ export function TodayScreen() {
       <RecordTaskModal
         visible={recordModalVisible}
         onClose={() => setRecordModalVisible(false)}
-        onSave={handleSaveVoiceTask}
+        onSave={handleSaveVoiceTasks}
         ScheduleEditor={VoiceTaskScheduleEditor}
       />
     </View>

@@ -39,7 +39,7 @@ import { VoiceIssuePanel } from "./VoiceIssuePanel";
 export type RecordTaskModalProps = {
   visible: boolean;
   onClose: () => void;
-  onSave: (draft: VoiceDraft) => void;
+  onSave: (drafts: VoiceDraft[]) => void;
   ScheduleEditor: ComponentType<VoiceScheduleEditorProps>;
 };
 
@@ -53,10 +53,11 @@ export function RecordTaskModal({
   const {
     abort,
     cancel,
+    removeDraftAt,
     startListening,
     stopListening,
     submitTyped,
-    updateDraft,
+    updateDraftAt,
   } = capture;
   const [typedMode, setTypedMode] = useState(false);
   const [typedPhrase, setTypedPhrase] = useState("");
@@ -193,23 +194,19 @@ export function RecordTaskModal({
   };
 
   const handleSave = () => {
-    const draft = capture.draft;
+    const drafts = capture.drafts
+      .map((draft) => ({
+        title: draft.title.trim(),
+        dueAt: draft.dueAt,
+        hasTime: draft.dueAt !== null && draft.hasTime,
+      }))
+      .filter((draft) => draft.title.length > 0);
 
-    if (!draft) {
+    if (drafts.length !== capture.drafts.length || drafts.length === 0) {
       return;
     }
 
-    const title = draft.title.trim();
-
-    if (!title) {
-      return;
-    }
-
-    onSave({
-      title,
-      dueAt: draft.dueAt,
-      hasTime: draft.dueAt !== null && draft.hasTime,
-    });
+    onSave(drafts);
     closeSheet();
   };
 
@@ -242,7 +239,9 @@ export function RecordTaskModal({
   const headerTitle = typedMode
     ? "Type a task"
     : capture.status === "draft"
-      ? "Review task"
+      ? capture.drafts.length > 1
+        ? "Review tasks"
+        : "Review task"
       : "Voice task";
 
   const renderIdle = () => (
@@ -383,41 +382,79 @@ export function RecordTaskModal({
   };
 
   const renderDraft = () => {
-    const draft = capture.draft;
-
-    if (!draft) {
-      return null;
-    }
+    const drafts = capture.drafts;
+    const canSave =
+      drafts.length > 0 &&
+      drafts.every((draft) => draft.title.trim().length > 0);
 
     return (
       <View className="gap-4">
-        <TextField
-          label="Task title"
-          value={draft.title}
-          onChangeText={(title) => updateDraft({ title })}
-          placeholder="What needs doing?"
-          helper={
-            capture.notice ?? "Check the title and schedule before saving."
-          }
-          leftIcon={
-            <Ionicons name="create-outline" size={18} color={placeholder} />
-          }
-          returnKeyType="done"
-        />
+        {capture.notice ? (
+          <AppText variant="caption" tone="muted">
+            {capture.notice}
+          </AppText>
+        ) : null}
 
-        <View className="gap-1.5">
-          <AppText variant="label">Schedule</AppText>
-          <ScheduleEditor
-            dueAt={draft.dueAt}
-            hasTime={draft.hasTime}
-            onChange={(value) => updateDraft(value)}
-          />
-          {!draft.dueAt ? (
-            <AppText variant="caption" tone="muted">
-              No date set — this task will go to Unscheduled.
-            </AppText>
-          ) : null}
-        </View>
+        {drafts.length === 0 ? (
+          <AppText tone="muted" className="py-4 text-center">
+            No tasks left. Record again or discard this draft.
+          </AppText>
+        ) : (
+          <View className="gap-3">
+            {drafts.map((draft, index) => (
+              <Card key={index} variant="muted" padding="sm" className="gap-3">
+                <View className="flex-row items-center justify-between gap-2">
+                  <AppText variant="label">
+                    {drafts.length > 1
+                      ? `Task ${index + 1} of ${drafts.length}`
+                      : "Task"}
+                  </AppText>
+                  <IconButton
+                    variant="ghost"
+                    accessibilityLabel={`Remove task ${index + 1}`}
+                    onPress={() => removeDraftAt(index)}
+                    icon={
+                      <Ionicons
+                        name="trash-outline"
+                        size={18}
+                        color={foreground}
+                      />
+                    }
+                  />
+                </View>
+
+                <TextField
+                  label="Task title"
+                  value={draft.title}
+                  onChangeText={(title) => updateDraftAt(index, { title })}
+                  placeholder="What needs doing?"
+                  leftIcon={
+                    <Ionicons
+                      name="create-outline"
+                      size={18}
+                      color={placeholder}
+                    />
+                  }
+                  returnKeyType="done"
+                />
+
+                <View className="gap-1.5">
+                  <AppText variant="label">Schedule</AppText>
+                  <ScheduleEditor
+                    dueAt={draft.dueAt}
+                    hasTime={draft.hasTime}
+                    onChange={(value) => updateDraftAt(index, value)}
+                  />
+                  {!draft.dueAt ? (
+                    <AppText variant="caption" tone="muted">
+                      No date set — this task will go to Unscheduled.
+                    </AppText>
+                  ) : null}
+                </View>
+              </Card>
+            ))}
+          </View>
+        )}
 
         <View className="flex-row gap-3">
           <Button
@@ -427,12 +464,8 @@ export function RecordTaskModal({
           >
             Discard
           </Button>
-          <Button
-            className="flex-1"
-            disabled={draft.title.trim().length === 0}
-            onPress={handleSave}
-          >
-            Save
+          <Button className="flex-1" disabled={!canSave} onPress={handleSave}>
+            {drafts.length > 1 ? `Save ${drafts.length} tasks` : "Save"}
           </Button>
         </View>
       </View>

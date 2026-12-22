@@ -11,14 +11,14 @@ import type {
   VoiceDraft,
 } from "../types/voice.types";
 import { loadSpeechRecognition } from "../utils/speech-recognition";
-import { parseTaskPhrase } from "../utils/task-parser";
+import { parseTaskPhrases } from "../utils/task-parser";
 import { mapSpeechError } from "../utils/voice-issues";
 import { pickOnDeviceEnglishLocale } from "../utils/voice-locale";
 
 type VoiceCaptureState = {
   status: VoiceCaptureStatus;
   transcript: string;
-  draft: VoiceDraft | null;
+  drafts: VoiceDraft[];
   issue: VoiceCaptureIssue | null;
   notice: string | null;
   locale: string | null;
@@ -28,7 +28,7 @@ type VoiceCaptureState = {
 const INITIAL_STATE: VoiceCaptureState = {
   status: "idle",
   transcript: "",
-  draft: null,
+  drafts: [],
   issue: null,
   notice: null,
   locale: null,
@@ -78,13 +78,13 @@ export function useVoiceCapture() {
       }
 
       activeRef.current = false;
-      const draft = parseTaskPhrase(trimmed);
+      const drafts = parseTaskPhrases(trimmed);
 
       updateState((previous) => ({
         ...previous,
         status: "draft",
         transcript: trimmed,
-        draft,
+        drafts,
         issue: null,
       }));
 
@@ -261,13 +261,13 @@ export function useVoiceCapture() {
       ).trim();
 
       if (transcript) {
-        const draft = parseTaskPhrase(transcript);
+        const drafts = parseTaskPhrases(transcript);
 
         updateState((current) => ({
           ...current,
           status: "draft",
           transcript,
-          draft,
+          drafts,
           issue: null,
           notice: BACKGROUND_NOTICE,
         }));
@@ -439,7 +439,7 @@ export function useVoiceCapture() {
       ...previous,
       status: "listening",
       transcript: "",
-      draft: null,
+      drafts: [],
       issue: null,
       notice: null,
       locale: resolvedLocale.locale,
@@ -560,13 +560,13 @@ export function useVoiceCapture() {
         }
       }
 
-      const draft = parseTaskPhrase(trimmed);
+      const drafts = parseTaskPhrases(trimmed);
 
       updateState(() => ({
         ...INITIAL_STATE,
         status: "draft",
         transcript: trimmed,
-        draft,
+        drafts,
       }));
     },
     [updateState],
@@ -575,13 +575,51 @@ export function useVoiceCapture() {
   const updateDraft = useCallback(
     (changes: Partial<VoiceDraft>) => {
       updateState((previous) => {
-        if (!previous.draft) {
+        if (previous.drafts.length === 0) {
           return previous;
         }
 
         return {
           ...previous,
-          draft: { ...previous.draft, ...changes },
+          drafts: previous.drafts.map((draft, index) =>
+            index === 0 ? { ...draft, ...changes } : draft,
+          ),
+        };
+      });
+    },
+    [updateState],
+  );
+
+  const updateDraftAt = useCallback(
+    (index: number, changes: Partial<VoiceDraft>) => {
+      updateState((previous) => {
+        if (index < 0 || index >= previous.drafts.length) {
+          return previous;
+        }
+
+        return {
+          ...previous,
+          drafts: previous.drafts.map((draft, draftIndex) =>
+            draftIndex === index ? { ...draft, ...changes } : draft,
+          ),
+        };
+      });
+    },
+    [updateState],
+  );
+
+  const removeDraftAt = useCallback(
+    (index: number) => {
+      updateState((previous) => {
+        if (index < 0 || index >= previous.drafts.length) {
+          return previous;
+        }
+
+        return {
+          ...previous,
+          drafts: previous.drafts.filter(
+            (_draft, draftIndex) => draftIndex !== index,
+          ),
         };
       });
     },
@@ -590,11 +628,14 @@ export function useVoiceCapture() {
 
   return {
     ...state,
+    draft: state.drafts[0] ?? null,
     startListening,
     stopListening,
     abort,
     cancel,
     submitTyped,
     updateDraft,
+    updateDraftAt,
+    removeDraftAt,
   };
 }

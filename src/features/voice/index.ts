@@ -1,15 +1,15 @@
 export {
   MicButton,
   type MicButtonProps,
-  type MicButtonState
+  type MicButtonState,
 } from "./components/MicButton";
 export {
   RecordTaskModal,
-  type RecordTaskModalProps
+  type RecordTaskModalProps,
 } from "./components/RecordTaskModal";
 export {
   VoiceIssuePanel,
-  type VoiceIssuePanelProps
+  type VoiceIssuePanelProps,
 } from "./components/VoiceIssuePanel";
 export { useVoiceCapture } from "./hooks/useVoiceCapture";
 export type {
@@ -17,17 +17,16 @@ export type {
   VoiceCaptureStatus,
   VoiceDraft,
   VoiceSchedule,
-  VoiceScheduleEditorProps
+  VoiceScheduleEditorProps,
 } from "./types/voice.types";
-export { parseTaskPhrase } from "./utils/task-parser";
+export { parseTaskPhrase, parseTaskPhrases } from "./utils/task-parser";
 export {
   describeVoiceIssue,
   mapSpeechError,
-  type VoiceIssueDescription
+  type VoiceIssueDescription,
 } from "./utils/voice-issues";
 export {
   formatVoiceLocale,
   pickOnDeviceEnglishLocale,
-  type ResolvedVoiceLocale
+  type ResolvedVoiceLocale,
 } from "./utils/voice-locale";
-
