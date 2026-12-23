@@ -29,11 +29,11 @@ export default function RootLayout() {
     <AppProviders>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={hasOnboarded} redirectTo="onboarding">
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="task/[id]" options={{ headerShown: false }} />
-          <Stack.Screen name="note/new" options={{ headerShown: false }} />
-          <Stack.Screen name="note/[id]" options={{ headerShown: false }} />
-          <Stack.Screen name="habits" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="task/[id]" />
+          <Stack.Screen name="note/new" />
+          <Stack.Screen name="note/[id]" />
+          <Stack.Screen name="habits" />
           <Stack.Screen name="gallery" />
         </Stack.Protected>
         <Stack.Protected guard={!hasOnboarded} redirectTo="(tabs)">

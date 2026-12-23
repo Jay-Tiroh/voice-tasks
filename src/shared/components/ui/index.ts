@@ -7,6 +7,10 @@ export {
   type ButtonVariant,
 } from "./Button";
 export { Card, type CardProps } from "./Card";
+export {
+  CaptureFab,
+  type CaptureFabProps,
+} from "./CaptureFab";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { Chip, type ChipProps, type ChipSize } from "./Chip";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";

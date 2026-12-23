@@ -1,22 +1,17 @@
 import { router } from "expo-router";
-import { MagnifyingGlass, NotePencil, Plus, X } from "phosphor-react-native";
+import { MagnifyingGlass, NotePencil, X } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 
-import {
-  describeVoiceIssue,
-  MicButton,
-  useVoiceCapture,
-  type MicButtonState,
-} from "@/features/voice";
+import { describeVoiceIssue, useVoiceCapture } from "@/features/voice";
 import {
   AppText,
   Button,
+  CaptureFab,
   Card,
   EmptyState,
-  Fab,
   HeaderBackdrop,
   IconButton,
   Screen,
@@ -67,11 +62,10 @@ export function NotesScreen() {
   const [query, setQuery] = useState("");
   const [actionNoteId, setActionNoteId] = useState<string | null>(null);
   const [deleteNoteId, setDeleteNoteId] = useState<string | null>(null);
-  const [foreground, muted, primaryForeground] = useCSSVariable([
+  const [foreground, muted] = useCSSVariable([
     "--color-foreground",
     "--color-foreground-muted",
-    "--color-primary-foreground",
-  ]) as [string, string, string];
+  ]) as [string, string];
 
   const filteredNotes = useMemo(
     () => notes.filter((note) => noteMatchesQuery(note, query)),
@@ -106,12 +100,6 @@ export function NotesScreen() {
     capture.status === "preparing" ||
     capture.status === "listening" ||
     capture.status === "processing";
-  const micState: MicButtonState =
-    capture.status === "listening"
-      ? "listening"
-      : capture.status === "idle"
-        ? "idle"
-        : "processing";
 
   const voiceStatus = capture.status;
   const voiceIssue = capture.issue;
@@ -135,11 +123,19 @@ export function NotesScreen() {
     router.push("/note/new");
   };
 
+  const handleTypePress = () => {
+    if (recordingActive) {
+      cancelVoice();
+    }
+
+    openNewNote();
+  };
+
   const handleOpenNote = (noteId: string) => {
     router.push({ pathname: "/note/[id]", params: { id: noteId } });
   };
 
-  const handleMicPress = () => {
+  const handleRecordPress = () => {
     if (capture.status === "listening") {
       if (capture.restartPaused) {
         capture.resumeListening();
@@ -338,7 +334,7 @@ export function NotesScreen() {
       {recordingActive ? (
         <View
           className="absolute left-5"
-          style={{ bottom: insets.bottom + 88, right: 96 }}
+          style={{ bottom: insets.bottom + 90, right: 96 }}
         >
           <Card variant="default" padding="sm" className="gap-1.5">
             <View className="flex-row items-center justify-between gap-2">
@@ -379,35 +375,14 @@ export function NotesScreen() {
         </View>
       ) : null}
 
-      <View
-        pointerEvents="box-none"
-        className="absolute right-5 items-center gap-3"
-        style={{ bottom: insets.bottom + 88 }}
-      >
-        {!recordingActive ? (
-          <Fab
-            tone="primary"
-            size="lg"
-            accessibilityLabel="New note"
-            onPress={openNewNote}
-            icon={<Plus size={24} color={primaryForeground} weight="bold" />}
-          />
-        ) : null}
-        <MicButton
-          size="sm"
-          state={micState}
-          onPress={handleMicPress}
-          accessibilityLabel={
-            capture.status === "listening"
-              ? capture.restartPaused
-                ? "Resume dictation"
-                : "Stop dictation"
-              : capture.status === "idle"
-                ? "Dictate a new note"
-                : "Getting speech recognition ready"
-          }
-        />
-      </View>
+      <CaptureFab
+        onRecord={handleRecordPress}
+        onType={handleTypePress}
+        recordAccessibilityLabel="Record a note"
+        typeAccessibilityLabel="Write a note"
+        fabAccessibilityLabel="Add or record a note"
+        closeAccessibilityLabel="Close note options"
+      />
 
       <NoteActionsSheet
         visible={actionNote !== null}

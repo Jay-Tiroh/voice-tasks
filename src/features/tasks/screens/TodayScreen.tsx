@@ -9,6 +9,7 @@ import { FloorCard } from "@/features/habits";
 import { RecordTaskModal, type VoiceDraft } from "@/features/voice";
 import {
   AppText,
+  CaptureFab,
   HeaderBackdrop,
   IconButton,
   Screen,
@@ -17,7 +18,6 @@ import {
 } from "@/shared/components/ui";
 
 import { AddTaskSheet } from "../components/AddTaskSheet";
-import { CaptureFab } from "../components/CaptureFab";
 import { InboxSection } from "../components/InboxSection";
 import { TaskListItem } from "../components/TaskListItem";
 import { VoiceTaskScheduleEditor } from "../components/VoiceTaskScheduleEditor";

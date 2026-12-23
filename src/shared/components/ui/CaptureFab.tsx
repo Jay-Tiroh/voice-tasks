@@ -7,8 +7,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tv } from "tailwind-variants";
 import { useCSSVariable } from "uniwind";
 
-import { AppText, Fab } from "@/shared/components/ui";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
+
+import { AppText } from "./AppText";
+import { Fab } from "./Fab";
 
 const captureFabStyles = tv({
   slots: {
@@ -49,9 +51,24 @@ function CaptureFabIcon({
 export type CaptureFabProps = {
   onRecord: () => void;
   onType: () => void;
+  recordLabel?: string;
+  typeLabel?: string;
+  recordAccessibilityLabel?: string;
+  typeAccessibilityLabel?: string;
+  fabAccessibilityLabel?: string;
+  closeAccessibilityLabel?: string;
 };
 
-export function CaptureFab({ onRecord, onType }: CaptureFabProps) {
+export function CaptureFab({
+  onRecord,
+  onType,
+  recordLabel = "Record",
+  typeLabel = "Type",
+  recordAccessibilityLabel = "Record a task",
+  typeAccessibilityLabel = "Type a task",
+  fabAccessibilityLabel = "Add a task or record",
+  closeAccessibilityLabel = "Close capture options",
+}: CaptureFabProps) {
   const [open, setOpen] = useState(false);
   const suppressPressRef = useRef(false);
   const suppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -162,21 +179,21 @@ export function CaptureFab({ onRecord, onType }: CaptureFabProps) {
             onPress={handleRecordPress}
             accessible
             accessibilityRole="button"
-            accessibilityLabel="Record a task"
+            accessibilityLabel={recordAccessibilityLabel}
             className={styles.option()}
           >
             <Microphone size={18} color={primary} weight="fill" />
-            <AppText variant="label">Record</AppText>
+            <AppText variant="label">{recordLabel}</AppText>
           </Pressable>
           <Pressable
             onPress={handleTypePress}
             accessible
             accessibilityRole="button"
-            accessibilityLabel="Type a task"
+            accessibilityLabel={typeAccessibilityLabel}
             className={styles.option()}
           >
             <Keyboard size={18} color={primary} weight="bold" />
-            <AppText variant="label">Type</AppText>
+            <AppText variant="label">{typeLabel}</AppText>
           </Pressable>
         </EaseView>
 
@@ -184,7 +201,7 @@ export function CaptureFab({ onRecord, onType }: CaptureFabProps) {
           size="lg"
           tone="primary"
           accessibilityLabel={
-            open ? "Close capture options" : "Add a task or record"
+            open ? closeAccessibilityLabel : fabAccessibilityLabel
           }
           accessibilityState={{ expanded: open }}
           onPress={handleFabPress}

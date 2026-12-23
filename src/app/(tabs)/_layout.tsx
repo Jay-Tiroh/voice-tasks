@@ -55,12 +55,11 @@ const renderTabBar = (props: BottomTabBarProps) => <TabBar {...props} />;
 
 export default function TabsLayout() {
   return (
-    <Tabs tabBar={renderTabBar}>
+    <Tabs tabBar={renderTabBar} screenOptions={{ headerShown: false }}>
       <Tabs.Screen
         name="index"
         options={{
           title: "Today",
-          headerShown: false,
           tabBarIcon: TodayTabIcon,
         }}
       />
