@@ -54,6 +54,7 @@ export function RecordTaskModal({
     abort,
     cancel,
     removeDraftAt,
+    resumeListening,
     startListening,
     stopListening,
     submitTyped,
@@ -162,6 +163,11 @@ export function RecordTaskModal({
 
   const handleMicPress = () => {
     if (capture.status === "listening") {
+      if (capture.restartPaused) {
+        resumeListening();
+        return;
+      }
+
       stopListening();
       return;
     }
@@ -279,12 +285,20 @@ export function RecordTaskModal({
         </AppText>
       </Card>
 
+      {capture.notice ? (
+        <AppText variant="caption" tone="muted" className="text-center">
+          {capture.notice}
+        </AppText>
+      ) : null}
+
       <MicButton
         state={micState}
         onPress={isListening ? handleMicPress : undefined}
         accessibilityLabel={
           isListening
-            ? "Stop listening"
+            ? capture.restartPaused
+              ? "Resume listening"
+              : "Stop listening"
             : capture.status === "processing"
               ? "Finishing your task"
               : "Getting speech recognition ready"
@@ -294,19 +308,36 @@ export function RecordTaskModal({
       <View className="items-center gap-1">
         <AppText variant="label" tone={isListening ? "primary" : "default"}>
           {isListening
-            ? "Listening…"
+            ? capture.restartPaused
+              ? "Paused"
+              : "Listening…"
             : capture.status === "processing"
               ? "Finishing…"
               : "Getting ready…"}
         </AppText>
         <AppText variant="caption" tone="muted" className="text-center">
           {isListening
-            ? `${formatVoiceLocale(capture.locale, capture.localeFallback)} · Tap to stop`
+            ? capture.restartPaused
+              ? "Tap the mic to resume, or Stop to review what you've said."
+              : `${formatVoiceLocale(capture.locale, capture.localeFallback)} · Tap Stop when you're done`
             : capture.status === "processing"
-              ? "Transcribing on this device."
+              ? "Waiting for the last words on this device."
               : "Checking on-device speech and microphone access."}
         </AppText>
       </View>
+
+      <Button
+        fullWidth
+        disabled={!isListening}
+        onPress={stopListening}
+        accessibilityLabel="Stop listening and review tasks"
+      >
+        {isListening
+          ? "Stop"
+          : capture.status === "processing"
+            ? "Finishing…"
+            : "Getting ready…"}
+      </Button>
 
       <View className="flex-row items-center gap-2">
         <Button variant="ghost" size="sm" onPress={handleTypeInstead}>

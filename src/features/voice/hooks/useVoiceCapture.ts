@@ -1,9 +1,10 @@
 import type {
+  ExpoSpeechRecognitionErrorCode,
   ExpoSpeechRecognitionErrorEvent,
   ExpoSpeechRecognitionResultEvent,
 } from "expo-speech-recognition";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import type {
   VoiceCaptureIssue,
@@ -23,6 +24,7 @@ type VoiceCaptureState = {
   notice: string | null;
   locale: string | null;
   localeFallback: boolean;
+  restartPaused: boolean;
 };
 
 const INITIAL_STATE: VoiceCaptureState = {
@@ -33,18 +35,78 @@ const INITIAL_STATE: VoiceCaptureState = {
   notice: null,
   locale: null,
   localeFallback: false,
+  restartPaused: false,
 };
 
-const BACKGROUND_NOTICE =
-  "Recording stopped when the app went to the background. Review and save if it looks right.";
+const RESTART_DELAY_MS = 250;
+const STOP_FINAL_TIMEOUT_MS = 1500;
+const MAX_SILENT_RESTARTS = 3;
+const MAX_TOTAL_RESTARTS = 8;
+const ANDROID_COMPLETE_SILENCE_MS = 60_000;
+const ANDROID_POSSIBLE_COMPLETE_SILENCE_MS = 10_000;
+
+const GAVE_UP_NOTICE =
+  "Speech recognition stopped. Tap the mic to resume, or Stop to use what you've said.";
+
+const NON_RETRYABLE_ERRORS = new Set<ExpoSpeechRecognitionErrorCode>([
+  "not-allowed",
+  "service-not-allowed",
+  "language-not-supported",
+]);
+
+const normalizeSpeechText = (text: string): string =>
+  text.replace(/\s+/g, " ").trim();
+
+const combineTranscript = (base: string, next: string): string => {
+  const previous = normalizeSpeechText(base);
+  const addition = normalizeSpeechText(next);
+
+  if (!previous) {
+    return addition;
+  }
+
+  if (!addition) {
+    return previous;
+  }
+
+  // Some platforms return the full transcript on every result instead of just
+  // the latest segment. Avoid duplicating that already accumulated prefix.
+  if (addition.toLowerCase().startsWith(previous.toLowerCase())) {
+    return addition;
+  }
+
+  return `${previous} ${addition}`;
+};
+
+const supportsContinuousRecognition = (): boolean => {
+  if (Platform.OS !== "android") {
+    return true;
+  }
+
+  return typeof Platform.Version === "number" && Platform.Version >= 33;
+};
 
 export function useVoiceCapture() {
   const [state, setState] = useState<VoiceCaptureState>(INITIAL_STATE);
   const stateRef = useRef<VoiceCaptureState>(INITIAL_STATE);
   const runRef = useRef(0);
-  const activeRef = useRef(false);
+  const sessionActiveRef = useRef(false);
+  const userStoppingRef = useRef(false);
+  const nativeActiveRef = useRef(false);
+  const restartPausedRef = useRef(false);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishedTranscriptRef = useRef("");
+  const interimTranscriptRef = useRef("");
   const transcriptRef = useRef("");
-  const finalTranscriptRef = useRef("");
+  const restartCountRef = useRef(0);
+  const silentRestartCountRef = useRef(0);
+  const speechSinceRestartRef = useRef(false);
+  const localeRef = useRef<string | null>(null);
+  const scheduleRestartRef = useRef<(failureIssue?: VoiceCaptureIssue) => void>(
+    () => {},
+  );
+  const finalizeSessionRef = useRef<() => void>(() => {});
 
   const updateState = useCallback(
     (updater: (previous: VoiceCaptureState) => VoiceCaptureState) => {
@@ -56,42 +118,292 @@ export function useVoiceCapture() {
     [],
   );
 
+  const clearRestartTimer = useCallback(() => {
+    if (restartTimerRef.current !== null) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+  }, []);
+
+  const clearStopTimer = useCallback(() => {
+    if (stopTimerRef.current !== null) {
+      clearTimeout(stopTimerRef.current);
+      stopTimerRef.current = null;
+    }
+  }, []);
+
+  const clearTimers = useCallback(() => {
+    clearRestartTimer();
+    clearStopTimer();
+  }, [clearRestartTimer, clearStopTimer]);
+
+  const abortNative = useCallback(() => {
+    const wasActive = nativeActiveRef.current;
+
+    nativeActiveRef.current = false;
+
+    if (!wasActive) {
+      return;
+    }
+
+    const library = loadSpeechRecognition();
+
+    try {
+      library?.ExpoSpeechRecognitionModule.abort();
+    } catch {
+      // The native recognizer may already be inactive.
+    }
+  }, []);
+
+  const commitInterim = useCallback((): string => {
+    const interim = interimTranscriptRef.current;
+
+    if (!interim) {
+      return finishedTranscriptRef.current;
+    }
+
+    finishedTranscriptRef.current = combineTranscript(
+      finishedTranscriptRef.current,
+      interim,
+    );
+    interimTranscriptRef.current = "";
+
+    return finishedTranscriptRef.current;
+  }, []);
+
+  const commitInterimToState = useCallback((): string => {
+    const displayed = normalizeSpeechText(commitInterim());
+
+    if (displayed !== transcriptRef.current) {
+      transcriptRef.current = displayed;
+      updateState((previous) =>
+        previous.status === "listening" || previous.status === "processing"
+          ? { ...previous, transcript: displayed }
+          : previous,
+      );
+    }
+
+    return displayed;
+  }, [commitInterim, updateState]);
+
   const settleWithIssue = useCallback(
     (issue: VoiceCaptureIssue) => {
-      activeRef.current = false;
-
+      clearTimers();
+      sessionActiveRef.current = false;
+      userStoppingRef.current = false;
+      restartPausedRef.current = false;
+      abortNative();
       updateState(() => ({
         ...INITIAL_STATE,
         status: "idle",
         issue,
       }));
     },
-    [updateState],
+    [abortNative, clearTimers, updateState],
   );
 
-  const finishWithTranscript = useCallback(
-    (transcript: string) => {
-      const trimmed = transcript.trim();
+  const finalizeSession = useCallback(() => {
+    clearTimers();
+    sessionActiveRef.current = false;
+    userStoppingRef.current = false;
+    restartPausedRef.current = false;
+    const displayed = commitInterimToState();
 
-      if (!trimmed) {
-        return false;
+    abortNative();
+
+    if (!displayed) {
+      settleWithIssue({ kind: "no-speech" });
+      return;
+    }
+
+    const drafts = parseTaskPhrases(displayed);
+
+    transcriptRef.current = displayed;
+    updateState((previous) => ({
+      ...previous,
+      status: "draft",
+      transcript: displayed,
+      drafts,
+      issue: null,
+      notice: null,
+      restartPaused: false,
+    }));
+  }, [
+    abortNative,
+    clearTimers,
+    commitInterimToState,
+    settleWithIssue,
+    updateState,
+  ]);
+
+  const giveUp = useCallback(
+    (failureIssue?: VoiceCaptureIssue) => {
+      clearTimers();
+      const displayed = commitInterimToState();
+
+      abortNative();
+
+      if (!displayed) {
+        settleWithIssue(failureIssue ?? { kind: "no-speech" });
+        return;
       }
 
-      activeRef.current = false;
-      const drafts = parseTaskPhrases(trimmed);
-
+      restartPausedRef.current = true;
+      transcriptRef.current = displayed;
       updateState((previous) => ({
         ...previous,
-        status: "draft",
-        transcript: trimmed,
-        drafts,
+        status: "listening",
+        transcript: displayed,
         issue: null,
+        notice: GAVE_UP_NOTICE,
+        restartPaused: true,
       }));
+    },
+    [
+      abortNative,
+      clearTimers,
+      commitInterimToState,
+      settleWithIssue,
+      updateState,
+    ],
+  );
+
+  const attemptStart = useCallback((locale: string): boolean => {
+    const library = loadSpeechRecognition();
+
+    if (!library) {
+      return false;
+    }
+
+    const speech = library.ExpoSpeechRecognitionModule;
+
+    nativeActiveRef.current = true;
+
+    try {
+      speech.start({
+        lang: locale,
+        interimResults: true,
+        maxAlternatives: 1,
+        continuous: supportsContinuousRecognition(),
+        requiresOnDeviceRecognition: true,
+        androidIntentOptions:
+          Platform.OS === "android"
+            ? {
+                EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS:
+                  ANDROID_COMPLETE_SILENCE_MS,
+                EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS:
+                  ANDROID_POSSIBLE_COMPLETE_SILENCE_MS,
+              }
+            : undefined,
+        recordingOptions: { persist: false },
+      });
 
       return true;
+    } catch {
+      nativeActiveRef.current = false;
+      return false;
+    }
+  }, []);
+
+  const scheduleRestart = useCallback(
+    (failureIssue?: VoiceCaptureIssue) => {
+      if (
+        !sessionActiveRef.current ||
+        userStoppingRef.current ||
+        restartPausedRef.current ||
+        restartTimerRef.current !== null
+      ) {
+        return;
+      }
+
+      commitInterimToState();
+
+      restartCountRef.current += 1;
+
+      if (speechSinceRestartRef.current) {
+        silentRestartCountRef.current = 0;
+      } else {
+        silentRestartCountRef.current += 1;
+      }
+
+      speechSinceRestartRef.current = false;
+
+      if (
+        restartCountRef.current > MAX_TOTAL_RESTARTS ||
+        silentRestartCountRef.current > MAX_SILENT_RESTARTS
+      ) {
+        giveUp(failureIssue);
+        return;
+      }
+
+      const run = runRef.current;
+      const locale = localeRef.current;
+
+      if (!locale) {
+        giveUp(failureIssue);
+        return;
+      }
+
+      restartTimerRef.current = setTimeout(() => {
+        restartTimerRef.current = null;
+
+        if (
+          run !== runRef.current ||
+          !sessionActiveRef.current ||
+          userStoppingRef.current ||
+          restartPausedRef.current
+        ) {
+          return;
+        }
+
+        if (!attemptStart(locale)) {
+          scheduleRestartRef.current({
+            kind: "error",
+            message:
+              "Couldn't restart speech recognition. Try again, or type instead.",
+          });
+        }
+      }, RESTART_DELAY_MS);
     },
-    [updateState],
+    [attemptStart, commitInterimToState, giveUp],
   );
+
+  useEffect(() => {
+    scheduleRestartRef.current = scheduleRestart;
+    finalizeSessionRef.current = finalizeSession;
+  }, [finalizeSession, scheduleRestart]);
+
+  const resumeListening = useCallback(() => {
+    const locale = localeRef.current;
+
+    if (
+      stateRef.current.status !== "listening" ||
+      !sessionActiveRef.current ||
+      !restartPausedRef.current ||
+      !locale
+    ) {
+      return;
+    }
+
+    restartPausedRef.current = false;
+    restartCountRef.current = 0;
+    silentRestartCountRef.current = 0;
+    speechSinceRestartRef.current = false;
+
+    updateState((previous) => ({
+      ...previous,
+      notice: null,
+      restartPaused: false,
+    }));
+
+    if (!attemptStart(locale)) {
+      scheduleRestartRef.current({
+        kind: "error",
+        message:
+          "Couldn't restart speech recognition. Try again, or type instead.",
+      });
+    }
+  }, [attemptStart, updateState]);
 
   useEffect(() => {
     const library = loadSpeechRecognition();
@@ -103,59 +415,86 @@ export function useVoiceCapture() {
     const speech = library.ExpoSpeechRecognitionModule;
 
     const handleResult = (event: ExpoSpeechRecognitionResultEvent) => {
-      if (!activeRef.current) {
+      if (!sessionActiveRef.current) {
         return;
       }
 
-      const transcript = event.results[0]?.transcript?.trim() ?? "";
+      const result = normalizeSpeechText(event.results[0]?.transcript ?? "");
 
-      if (!transcript) {
+      if (!result) {
         return;
       }
 
-      transcriptRef.current = transcript;
+      speechSinceRestartRef.current = true;
+      silentRestartCountRef.current = 0;
 
       if (event.isFinal) {
-        finalTranscriptRef.current = transcript;
-      }
+        finishedTranscriptRef.current = combineTranscript(
+          finishedTranscriptRef.current,
+          result,
+        );
+        interimTranscriptRef.current = "";
 
-      updateState((previous) => {
-        if (
-          previous.status !== "listening" &&
-          previous.status !== "processing"
-        ) {
-          return previous;
+        const displayed = finishedTranscriptRef.current;
+
+        transcriptRef.current = displayed;
+        updateState((previous) =>
+          previous.status === "listening" || previous.status === "processing"
+            ? { ...previous, transcript: displayed }
+            : previous,
+        );
+
+        if (userStoppingRef.current) {
+          finalizeSessionRef.current();
         }
 
-        return { ...previous, transcript };
-      });
+        return;
+      }
+
+      interimTranscriptRef.current = result;
+
+      const displayed = combineTranscript(
+        finishedTranscriptRef.current,
+        result,
+      );
+
+      transcriptRef.current = displayed;
+      updateState((previous) =>
+        previous.status === "listening" || previous.status === "processing"
+          ? { ...previous, transcript: displayed }
+          : previous,
+      );
     };
 
     const handleError = (event: ExpoSpeechRecognitionErrorEvent) => {
-      if (!activeRef.current) {
+      if (!sessionActiveRef.current || restartPausedRef.current) {
         return;
       }
 
-      activeRef.current = false;
+      nativeActiveRef.current = false;
 
-      if (event.error === "aborted") {
-        updateState((previous) => ({
-          ...previous,
-          status: "idle",
-          transcript: "",
-          issue: null,
-        }));
+      if (userStoppingRef.current) {
+        finalizeSessionRef.current();
         return;
       }
+
+      const hasTranscript = () =>
+        normalizeSpeechText(commitInterim()).length > 0;
 
       if (event.error === "not-allowed") {
+        const issue: VoiceCaptureIssue = {
+          kind: "permission-denied",
+          canAskAgain: true,
+        };
+
+        if (hasTranscript()) {
+          giveUp(issue);
+          return;
+        }
+
         const run = runRef.current;
 
-        updateState(() => ({
-          ...INITIAL_STATE,
-          status: "idle",
-          issue: { kind: "permission-denied", canAskAgain: true },
-        }));
+        settleWithIssue(issue);
 
         void speech
           .getMicrophonePermissionsAsync()
@@ -180,25 +519,42 @@ export function useVoiceCapture() {
         return;
       }
 
-      settleWithIssue(mapSpeechError(event.error));
+      if (NON_RETRYABLE_ERRORS.has(event.error)) {
+        const issue = mapSpeechError(event.error);
+
+        if (hasTranscript()) {
+          giveUp(issue);
+          return;
+        }
+
+        settleWithIssue(issue);
+        return;
+      }
+
+      // Errors such as aborted/no-speech/speech-timeout/busy are retried, but
+      // the silent and total restart limits prevent an infinite loop.
+      scheduleRestartRef.current(mapSpeechError(event.error));
     };
 
     const handleEnd = () => {
-      if (!activeRef.current) {
+      const wasNativeActive = nativeActiveRef.current;
+
+      nativeActiveRef.current = false;
+
+      if (!sessionActiveRef.current) {
         return;
       }
 
-      activeRef.current = false;
-      const transcript = (
-        finalTranscriptRef.current || transcriptRef.current
-      ).trim();
-
-      if (!transcript) {
-        settleWithIssue({ kind: "no-speech" });
+      if (userStoppingRef.current) {
+        finalizeSessionRef.current();
         return;
       }
 
-      finishWithTranscript(transcript);
+      if (!wasNativeActive || restartPausedRef.current) {
+        return;
+      }
+
+      scheduleRestartRef.current();
     };
 
     const subscriptions = [
@@ -210,9 +566,13 @@ export function useVoiceCapture() {
     return () => {
       subscriptions.forEach((subscription) => subscription.remove());
       runRef.current += 1;
+      clearTimers();
+      sessionActiveRef.current = false;
+      userStoppingRef.current = false;
+      restartPausedRef.current = false;
 
-      if (activeRef.current) {
-        activeRef.current = false;
+      if (nativeActiveRef.current) {
+        nativeActiveRef.current = false;
 
         try {
           speech.abort();
@@ -221,7 +581,7 @@ export function useVoiceCapture() {
         }
       }
     };
-  }, [finishWithTranscript, settleWithIssue, updateState]);
+  }, [clearTimers, commitInterim, giveUp, settleWithIssue, updateState]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextState) => {
@@ -232,7 +592,8 @@ export function useVoiceCapture() {
       const previous = stateRef.current;
 
       if (
-        !activeRef.current &&
+        !sessionActiveRef.current &&
+        previous.status !== "preparing" &&
         previous.status !== "listening" &&
         previous.status !== "processing"
       ) {
@@ -240,50 +601,21 @@ export function useVoiceCapture() {
       }
 
       runRef.current += 1;
-      const library = loadSpeechRecognition();
+      clearTimers();
+      sessionActiveRef.current = false;
+      userStoppingRef.current = false;
+      restartPausedRef.current = false;
+      abortNative();
 
-      if (activeRef.current) {
-        activeRef.current = false;
-
-        try {
-          library?.ExpoSpeechRecognitionModule.abort();
-        } catch {
-          // The native recognizer may already be inactive.
-        }
-      }
-
-      if (previous.status !== "listening" && previous.status !== "processing") {
-        return;
-      }
-
-      const transcript = (
-        finalTranscriptRef.current || transcriptRef.current
-      ).trim();
-
-      if (transcript) {
-        const drafts = parseTaskPhrases(transcript);
-
-        updateState((current) => ({
-          ...current,
-          status: "draft",
-          transcript,
-          drafts,
-          issue: null,
-          notice: BACKGROUND_NOTICE,
-        }));
-        return;
-      }
-
-      updateState((current) => ({
-        ...current,
+      updateState(() => ({
+        ...INITIAL_STATE,
         status: "idle",
-        transcript: "",
         issue: { kind: "background" },
       }));
     });
 
     return () => subscription.remove();
-  }, [updateState]);
+  }, [abortNative, clearTimers, updateState]);
 
   const startListening = useCallback(async () => {
     const current = stateRef.current;
@@ -298,9 +630,18 @@ export function useVoiceCapture() {
 
     const run = ++runRef.current;
 
-    activeRef.current = false;
+    clearTimers();
+    sessionActiveRef.current = false;
+    userStoppingRef.current = false;
+    nativeActiveRef.current = false;
+    restartPausedRef.current = false;
+    finishedTranscriptRef.current = "";
+    interimTranscriptRef.current = "";
     transcriptRef.current = "";
-    finalTranscriptRef.current = "";
+    restartCountRef.current = 0;
+    silentRestartCountRef.current = 0;
+    speechSinceRestartRef.current = false;
+    localeRef.current = null;
     updateState(() => ({ ...INITIAL_STATE, status: "preparing" }));
 
     const library = loadSpeechRecognition();
@@ -434,7 +775,13 @@ export function useVoiceCapture() {
       return;
     }
 
-    activeRef.current = true;
+    localeRef.current = resolvedLocale.locale;
+    sessionActiveRef.current = true;
+    restartPausedRef.current = false;
+    restartCountRef.current = 0;
+    silentRestartCountRef.current = 0;
+    speechSinceRestartRef.current = false;
+
     updateState((previous) => ({
       ...previous,
       status: "listening",
@@ -444,90 +791,85 @@ export function useVoiceCapture() {
       notice: null,
       locale: resolvedLocale.locale,
       localeFallback: resolvedLocale.fallback,
+      restartPaused: false,
     }));
 
-    try {
-      speech.start({
-        lang: resolvedLocale.locale,
-        interimResults: true,
-        maxAlternatives: 1,
-        continuous: false,
-        requiresOnDeviceRecognition: true,
-        recordingOptions: { persist: false },
-      });
-    } catch {
+    if (!attemptStart(resolvedLocale.locale)) {
       settleWithIssue({
         kind: "error",
         message:
           "Couldn't start on-device speech recognition. Try again, or type instead.",
       });
     }
-  }, [settleWithIssue, updateState]);
+  }, [attemptStart, clearTimers, settleWithIssue, updateState]);
 
   const stopListening = useCallback(() => {
-    if (stateRef.current.status !== "listening") {
+    const current = stateRef.current;
+
+    if (current.status !== "listening") {
       return;
     }
 
+    userStoppingRef.current = true;
+    restartPausedRef.current = false;
+    clearRestartTimer();
+
+    updateState((previous) => ({
+      ...previous,
+      status: "processing",
+      notice: null,
+      restartPaused: false,
+    }));
+
+    if (!nativeActiveRef.current) {
+      finalizeSession();
+      return;
+    }
+
+    const run = runRef.current;
     const library = loadSpeechRecognition();
 
-    updateState((previous) => ({ ...previous, status: "processing" }));
-
     if (!library) {
-      const transcript = (
-        finalTranscriptRef.current || transcriptRef.current
-      ).trim();
-
-      activeRef.current = false;
-
-      if (transcript) {
-        finishWithTranscript(transcript);
-      } else {
-        settleWithIssue({ kind: "no-speech" });
-      }
+      finalizeSession();
       return;
     }
+
+    stopTimerRef.current = setTimeout(() => {
+      stopTimerRef.current = null;
+
+      if (
+        run !== runRef.current ||
+        !sessionActiveRef.current ||
+        !userStoppingRef.current
+      ) {
+        return;
+      }
+
+      finalizeSession();
+    }, STOP_FINAL_TIMEOUT_MS);
 
     try {
       library.ExpoSpeechRecognitionModule.stop();
     } catch {
-      const transcript = (
-        finalTranscriptRef.current || transcriptRef.current
-      ).trim();
-
-      activeRef.current = false;
-
-      if (transcript) {
-        finishWithTranscript(transcript);
-      } else {
-        settleWithIssue({
-          kind: "error",
-          message:
-            "Couldn't stop speech recognition. Try again, or type instead.",
-        });
-      }
+      finalizeSession();
     }
-  }, [finishWithTranscript, settleWithIssue, updateState]);
+  }, [clearRestartTimer, finalizeSession, updateState]);
 
   const abort = useCallback(() => {
     runRef.current += 1;
+    clearTimers();
+    sessionActiveRef.current = false;
+    userStoppingRef.current = false;
+    restartPausedRef.current = false;
+    finishedTranscriptRef.current = "";
+    interimTranscriptRef.current = "";
     transcriptRef.current = "";
-    finalTranscriptRef.current = "";
-
-    const wasActive = activeRef.current;
-
-    activeRef.current = false;
-
-    if (wasActive) {
-      const library = loadSpeechRecognition();
-
-      try {
-        library?.ExpoSpeechRecognitionModule.abort();
-      } catch {
-        // The native recognizer may already be inactive.
-      }
-    }
-  }, []);
+    restartCountRef.current = 0;
+    silentRestartCountRef.current = 0;
+    speechSinceRestartRef.current = false;
+    localeRef.current = null;
+    abortNative();
+  }, [abortNative, clearTimers]);
 
   const cancel = useCallback(() => {
     abort();
@@ -542,23 +884,7 @@ export function useVoiceCapture() {
         return;
       }
 
-      runRef.current += 1;
-
-      const wasActive = activeRef.current;
-
-      activeRef.current = false;
-      transcriptRef.current = "";
-      finalTranscriptRef.current = "";
-
-      if (wasActive) {
-        const library = loadSpeechRecognition();
-
-        try {
-          library?.ExpoSpeechRecognitionModule.abort();
-        } catch {
-          // The native recognizer may already be inactive.
-        }
-      }
+      abort();
 
       const drafts = parseTaskPhrases(trimmed);
 
@@ -569,7 +895,7 @@ export function useVoiceCapture() {
         drafts,
       }));
     },
-    [updateState],
+    [abort, updateState],
   );
 
   const updateDraft = useCallback(
@@ -631,6 +957,7 @@ export function useVoiceCapture() {
     draft: state.drafts[0] ?? null,
     startListening,
     stopListening,
+    resumeListening,
     abort,
     cancel,
     submitTyped,

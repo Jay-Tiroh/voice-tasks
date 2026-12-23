@@ -176,14 +176,18 @@ export function TryItStep({ onContinue }: TryItStepProps) {
             state={micState}
             onPress={
               isListening
-                ? capture.stopListening
+                ? capture.restartPaused
+                  ? capture.resumeListening
+                  : capture.stopListening
                 : capture.status === "idle"
                   ? () => void capture.startListening()
                   : undefined
             }
             accessibilityLabel={
               isListening
-                ? "Stop listening"
+                ? capture.restartPaused
+                  ? "Resume listening"
+                  : "Stop listening"
                 : isBusy
                   ? "Making your task"
                   : "Start recording a task"
