@@ -7,5 +7,5 @@ export const APPWRITE_CONFIG = {
   projectId: "6b2bcd6b0010e6715ed8",
   projectName: "voice-tasks",
   androidPackageName: "com.chizurujethro.voicetasks",
-  parseTasksFunctionId: "parse-tasks",
+  parseTasksFunctionId: "6b2bd935003407516d33",
 } as const;
