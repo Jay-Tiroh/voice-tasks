@@ -2,6 +2,8 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Platform, View } from "react-native";
 
+import { appwriteClient } from "@/core/appwrite";
+import { APPWRITE_CONFIG } from "@/core/config/appwrite";
 import {
   getNotificationSettingsStatusAsync,
   getSnoozeDurationMs,
@@ -37,6 +39,11 @@ function getPermissionLabel(status: NotificationSettingsStatus | null): string {
 export function SettingsScreen() {
   const [status, setStatus] = useState<NotificationSettingsStatus | null>(null);
   const [requestingExactAlarm, setRequestingExactAlarm] = useState(false);
+  const [testingConnection, setTestingConnection] = useState(false);
+  const [connectionResult, setConnectionResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
 
   const refreshStatus = useCallback(async () => {
     setStatus(await getNotificationSettingsStatusAsync());
@@ -63,6 +70,24 @@ export function SettingsScreen() {
       await refreshStatus();
     }
   }, [refreshStatus]);
+
+  const handleTestConnection = useCallback(async () => {
+    setTestingConnection(true);
+    setConnectionResult(null);
+
+    try {
+      await appwriteClient.ping();
+      setConnectionResult({ ok: true, message: "Connected to Appwrite." });
+    } catch (error) {
+      setConnectionResult({
+        ok: false,
+        message:
+          error instanceof Error ? error.message : "Could not reach Appwrite.",
+      });
+    } finally {
+      setTestingConnection(false);
+    }
+  }, []);
 
   const snoozeMinutes = Math.round(getSnoozeDurationMs() / 60_000);
   const notificationsGranted = status?.permission === "granted";
@@ -159,6 +184,44 @@ export function SettingsScreen() {
             Doze mode, battery optimization, device-specific battery savers, and
             force-stopping the app can delay or block reminders.
           </AppText>
+        </Card>
+      </View>
+
+      <View className="gap-3">
+        <SectionLabel>Appwrite</SectionLabel>
+        <Card padding="md" className="gap-3">
+          <View className="gap-1">
+            <AppText variant="label">Connection</AppText>
+            <AppText variant="caption" tone="muted">
+              {APPWRITE_CONFIG.projectName} · {APPWRITE_CONFIG.endpoint}
+            </AppText>
+          </View>
+
+          <AppText tone="muted">
+            Checks that this device can reach the Appwrite server used for AI
+            task extraction.
+          </AppText>
+
+          <Button
+            variant="secondary"
+            fullWidth
+            loading={testingConnection}
+            disabled={testingConnection}
+            onPress={() => {
+              void handleTestConnection();
+            }}
+          >
+            Test connection
+          </Button>
+
+          {connectionResult ? (
+            <AppText
+              variant="caption"
+              tone={connectionResult.ok ? "primary" : "danger"}
+            >
+              {connectionResult.message}
+            </AppText>
+          ) : null}
         </Card>
       </View>
 
