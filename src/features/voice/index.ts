@@ -11,6 +11,12 @@ export {
   VoiceIssuePanel,
   type VoiceIssuePanelProps,
 } from "./components/VoiceIssuePanel";
+export {
+  extractTasksWithAiAsync,
+  isOnlineAsync,
+  type ExtractionFailureReason,
+  type VoiceTaskExtractionResult,
+} from "./data/task-extraction.repository";
 export { useVoiceCapture } from "./hooks/useVoiceCapture";
 export type {
   VoiceCaptureIssue,
@@ -18,6 +24,7 @@ export type {
   VoiceDraft,
   VoiceSchedule,
   VoiceScheduleEditorProps,
+  VoiceTaskPriority,
 } from "./types/voice.types";
 export { parseTaskPhrase, parseTaskPhrases } from "./utils/task-parser";
 export {

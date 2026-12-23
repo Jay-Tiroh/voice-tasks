@@ -6,6 +6,12 @@ import type {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 
+import { aiConsentRepository } from "../data/ai-consent.repository";
+import {
+  extractTasksWithAiAsync,
+  isOnlineAsync,
+  type ExtractionFailureReason,
+} from "../data/task-extraction.repository";
 import type {
   VoiceCaptureIssue,
   VoiceCaptureStatus,
@@ -22,6 +28,7 @@ type VoiceCaptureState = {
   drafts: VoiceDraft[];
   issue: VoiceCaptureIssue | null;
   notice: string | null;
+  aiNotice: boolean;
   locale: string | null;
   localeFallback: boolean;
   restartPaused: boolean;
@@ -33,6 +40,7 @@ const INITIAL_STATE: VoiceCaptureState = {
   drafts: [],
   issue: null,
   notice: null,
+  aiNotice: false,
   locale: null,
   localeFallback: false,
   restartPaused: false,
@@ -47,6 +55,20 @@ const ANDROID_POSSIBLE_COMPLETE_SILENCE_MS = 10_000;
 
 const GAVE_UP_NOTICE =
   "Speech recognition stopped. Tap the mic to resume, or Stop to use what you've said.";
+
+const AI_TRANSCRIPT_NOTICE =
+  "Transcripts are sent to Google Gemini for AI task extraction. Audio stays on this device.";
+
+const FALLBACK_NOTICES: Record<ExtractionFailureReason, string> = {
+  offline: "You're offline, so tasks were parsed on this device.",
+  timeout: "AI extraction took too long, so tasks were parsed on this device.",
+  "rate-limited":
+    "AI extraction is busy right now, so tasks were parsed on this device.",
+  invalid:
+    "AI couldn't read that reliably, so tasks were parsed on this device.",
+  unavailable:
+    "AI extraction isn't available, so tasks were parsed on this device.",
+};
 
 const NON_RETRYABLE_ERRORS = new Set<ExpoSpeechRecognitionErrorCode>([
   "not-allowed",
@@ -99,6 +121,7 @@ export function useVoiceCapture() {
   const finishedTranscriptRef = useRef("");
   const interimTranscriptRef = useRef("");
   const transcriptRef = useRef("");
+  const extractionTokenRef = useRef(0);
   const restartCountRef = useRef(0);
   const silentRestartCountRef = useRef(0);
   const speechSinceRestartRef = useRef(false);
@@ -189,6 +212,7 @@ export function useVoiceCapture() {
   const settleWithIssue = useCallback(
     (issue: VoiceCaptureIssue) => {
       clearTimers();
+      extractionTokenRef.current += 1;
       sessionActiveRef.current = false;
       userStoppingRef.current = false;
       restartPausedRef.current = false;
@@ -202,7 +226,7 @@ export function useVoiceCapture() {
     [abortNative, clearTimers, updateState],
   );
 
-  const finalizeSession = useCallback(() => {
+  const finalizeSession = useCallback(async () => {
     clearTimers();
     sessionActiveRef.current = false;
     userStoppingRef.current = false;
@@ -216,14 +240,71 @@ export function useVoiceCapture() {
       return;
     }
 
-    const drafts = parseTaskPhrases(displayed);
+    const run = runRef.current;
+    const extractionId = ++extractionTokenRef.current;
 
     transcriptRef.current = displayed;
     updateState((previous) => ({
       ...previous,
+      status: "processing",
+      transcript: displayed,
+      drafts: [],
+      issue: null,
+      notice: null,
+      restartPaused: false,
+    }));
+
+    const isCurrent = () =>
+      run === runRef.current && extractionId === extractionTokenRef.current;
+    const finishWithLocalDrafts = (reason: ExtractionFailureReason) => {
+      if (!isCurrent()) {
+        return;
+      }
+
+      updateState((previous) => ({
+        ...previous,
+        status: "draft",
+        transcript: displayed,
+        drafts: parseTaskPhrases(displayed),
+        issue: null,
+        notice: FALLBACK_NOTICES[reason],
+        restartPaused: false,
+      }));
+    };
+
+    if (!(await isOnlineAsync())) {
+      finishWithLocalDrafts("offline");
+      return;
+    }
+
+    if (!isCurrent()) {
+      return;
+    }
+
+    if (!aiConsentRepository.hasShownNotice()) {
+      aiConsentRepository.markNoticeShown();
+      updateState((previous) => ({
+        ...previous,
+        aiNotice: true,
+      }));
+    }
+
+    const result = await extractTasksWithAiAsync(displayed, new Date());
+
+    if (!isCurrent()) {
+      return;
+    }
+
+    if (!result.ok) {
+      finishWithLocalDrafts(result.reason);
+      return;
+    }
+
+    updateState((previous) => ({
+      ...previous,
       status: "draft",
       transcript: displayed,
-      drafts,
+      drafts: result.drafts,
       issue: null,
       notice: null,
       restartPaused: false,
@@ -370,7 +451,9 @@ export function useVoiceCapture() {
 
   useEffect(() => {
     scheduleRestartRef.current = scheduleRestart;
-    finalizeSessionRef.current = finalizeSession;
+    finalizeSessionRef.current = () => {
+      void finalizeSession();
+    };
   }, [finalizeSession, scheduleRestart]);
 
   const resumeListening = useCallback(() => {
@@ -601,6 +684,7 @@ export function useVoiceCapture() {
       }
 
       runRef.current += 1;
+      extractionTokenRef.current += 1;
       clearTimers();
       sessionActiveRef.current = false;
       userStoppingRef.current = false;
@@ -789,6 +873,7 @@ export function useVoiceCapture() {
       drafts: [],
       issue: null,
       notice: null,
+      aiNotice: false,
       locale: resolvedLocale.locale,
       localeFallback: resolvedLocale.fallback,
       restartPaused: false,
@@ -822,7 +907,7 @@ export function useVoiceCapture() {
     }));
 
     if (!nativeActiveRef.current) {
-      finalizeSession();
+      void finalizeSession();
       return;
     }
 
@@ -830,7 +915,7 @@ export function useVoiceCapture() {
     const library = loadSpeechRecognition();
 
     if (!library) {
-      finalizeSession();
+      void finalizeSession();
       return;
     }
 
@@ -845,18 +930,19 @@ export function useVoiceCapture() {
         return;
       }
 
-      finalizeSession();
+      void finalizeSession();
     }, STOP_FINAL_TIMEOUT_MS);
 
     try {
       library.ExpoSpeechRecognitionModule.stop();
     } catch {
-      finalizeSession();
+      void finalizeSession();
     }
   }, [clearRestartTimer, finalizeSession, updateState]);
 
   const abort = useCallback(() => {
     runRef.current += 1;
+    extractionTokenRef.current += 1;
     clearTimers();
     sessionActiveRef.current = false;
     userStoppingRef.current = false;
@@ -954,6 +1040,7 @@ export function useVoiceCapture() {
 
   return {
     ...state,
+    aiNoticeText: state.aiNotice ? AI_TRANSCRIPT_NOTICE : null,
     draft: state.drafts[0] ?? null,
     startListening,
     stopListening,

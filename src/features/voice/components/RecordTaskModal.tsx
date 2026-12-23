@@ -205,6 +205,7 @@ export function RecordTaskModal({
         title: draft.title.trim(),
         dueAt: draft.dueAt,
         hasTime: draft.dueAt !== null && draft.hasTime,
+        priority: draft.priority,
       }))
       .filter((draft) => draft.title.length > 0);
 
@@ -312,7 +313,7 @@ export function RecordTaskModal({
               ? "Paused"
               : "Listening…"
             : capture.status === "processing"
-              ? "Finishing…"
+              ? "Processing…"
               : "Getting ready…"}
         </AppText>
         <AppText variant="caption" tone="muted" className="text-center">
@@ -321,7 +322,7 @@ export function RecordTaskModal({
               ? "Tap the mic to resume, or Stop to review what you've said."
               : `${formatVoiceLocale(capture.locale, capture.localeFallback)} · Tap Stop when you're done`
             : capture.status === "processing"
-              ? "Waiting for the last words on this device."
+              ? "Turning your words into tasks. This should only take a moment."
               : "Checking on-device speech and microphone access."}
         </AppText>
       </View>
@@ -335,7 +336,7 @@ export function RecordTaskModal({
         {isListening
           ? "Stop"
           : capture.status === "processing"
-            ? "Finishing…"
+            ? "Processing…"
             : "Getting ready…"}
       </Button>
 
@@ -481,6 +482,11 @@ export function RecordTaskModal({
                       No date set — this task will go to Unscheduled.
                     </AppText>
                   ) : null}
+                  {draft.priority ? (
+                    <AppText variant="caption" tone="muted">
+                      Priority: {draft.priority}
+                    </AppText>
+                  ) : null}
                 </View>
               </Card>
             ))}
@@ -557,6 +563,12 @@ export function RecordTaskModal({
                 icon={<Ionicons name="close" size={20} color={foreground} />}
               />
             </View>
+
+            {capture.aiNoticeText ? (
+              <AppText variant="caption" tone="muted">
+                {capture.aiNoticeText}
+              </AppText>
+            ) : null}
 
             <EaseView
               key={viewKey}

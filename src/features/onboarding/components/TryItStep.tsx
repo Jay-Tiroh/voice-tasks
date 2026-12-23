@@ -92,6 +92,11 @@ export function TryItStep({ onContinue }: TryItStepProps) {
               {"Here's how it will look on your list."}
             </AppText>
           </View>
+          {capture.aiNoticeText ? (
+            <AppText variant="caption" tone="muted" className="text-center">
+              {capture.aiNoticeText}
+            </AppText>
+          ) : null}
           {capture.notice ? (
             <AppText variant="caption" tone="muted" className="text-center">
               {capture.notice}
@@ -118,6 +123,11 @@ export function TryItStep({ onContinue }: TryItStepProps) {
         <AppText tone="muted" className="max-w-[300px] text-center">
           Tap the mic and say what you need to do.
         </AppText>
+        {capture.aiNoticeText ? (
+          <AppText variant="caption" tone="muted" className="text-center">
+            {capture.aiNoticeText}
+          </AppText>
+        ) : null}
       </View>
 
       <Card padding="md" className="w-full items-center gap-2">

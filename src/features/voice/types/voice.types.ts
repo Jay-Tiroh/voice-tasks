@@ -1,15 +1,14 @@
+export type VoiceTaskPriority = "low" | "medium" | "high";
+
 export type VoiceDraft = {
   title: string;
   dueAt: string | null;
   hasTime: boolean;
+  priority?: VoiceTaskPriority;
 };
 
 export type VoiceCaptureStatus =
-  | "idle"
-  | "preparing"
-  | "listening"
-  | "processing"
-  | "draft";
+  "idle" | "preparing" | "listening" | "processing" | "draft";
 
 export type VoiceCaptureIssue =
   | { kind: "permission-denied"; canAskAgain: boolean }
