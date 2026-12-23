@@ -1,6 +1,7 @@
 export {
   MicButton,
   type MicButtonProps,
+  type MicButtonSize,
   type MicButtonState,
 } from "./components/MicButton";
 export {
@@ -17,7 +18,10 @@ export {
   type ExtractionFailureReason,
   type VoiceTaskExtractionResult,
 } from "./data/task-extraction.repository";
-export { useVoiceCapture } from "./hooks/useVoiceCapture";
+export {
+  useVoiceCapture,
+  type UseVoiceCaptureOptions,
+} from "./hooks/useVoiceCapture";
 export type {
   VoiceCaptureIssue,
   VoiceCaptureStatus,
@@ -31,6 +35,7 @@ export {
   describeVoiceIssue,
   mapSpeechError,
   type VoiceIssueDescription,
+  type VoiceIssueSubject,
 } from "./utils/voice-issues";
 export {
   formatVoiceLocale,

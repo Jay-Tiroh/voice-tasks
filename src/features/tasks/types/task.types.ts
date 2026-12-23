@@ -10,6 +10,7 @@ export type Task = {
   tags: string[];
   done: boolean;
   createdAt: string;
+  noteId?: string;
 };
 
 export type TaskDraft = {
@@ -19,6 +20,7 @@ export type TaskDraft = {
   notes?: string;
   priority?: TaskPriority;
   tags?: string[];
+  noteId?: string;
 };
 
 export type TaskChanges = Partial<

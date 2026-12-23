@@ -8,22 +8,25 @@ export type VoiceIssueDescription = {
   requiresSettings: boolean;
 };
 
+export type VoiceIssueSubject = "task" | "note";
+
 export function describeVoiceIssue(
   issue: VoiceCaptureIssue,
+  subject: VoiceIssueSubject = "task",
 ): VoiceIssueDescription {
+  const fallback = `Try again, or type the ${subject} instead.`;
+
   switch (issue.kind) {
     case "permission-denied":
       return issue.canAskAgain
         ? {
             title: "Microphone permission needed",
-            message:
-              "Voice Tasks needs microphone access to listen. Allow it to record, or type instead.",
+            message: `Voice Tasks needs microphone access to listen. Allow it to record, or type the ${subject} instead.`,
             requiresSettings: false,
           }
         : {
             title: "Microphone access is off",
-            message:
-              "Microphone access is turned off for Voice Tasks. Open Settings and allow Microphone, or type instead.",
+            message: `Microphone access is turned off for Voice Tasks. Open Settings and allow Microphone, or type the ${subject} instead.`,
             requiresSettings: true,
           };
     case "unavailable":
@@ -35,14 +38,13 @@ export function describeVoiceIssue(
     case "no-speech":
       return {
         title: "Didn't catch that",
-        message: "No speech was detected. Try again, or type the task instead.",
+        message: `No speech was detected. ${fallback}`,
         requiresSettings: false,
       };
     case "background":
       return {
         title: "Recording stopped",
-        message:
-          "Listening stopped because the app moved to the background. Try again, or type the task instead.",
+        message: `Listening stopped because the app moved to the background. ${fallback}`,
         requiresSettings: false,
       };
     case "error":

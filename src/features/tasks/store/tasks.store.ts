@@ -47,6 +47,7 @@ export const useTasksStore = create<TasksState>((set) => ({
       tags: draft.tags ? [...draft.tags] : [],
       done: false,
       createdAt: new Date().toISOString(),
+      ...(draft.noteId ? { noteId: draft.noteId } : {}),
     };
 
     tasksRepository.create(task);

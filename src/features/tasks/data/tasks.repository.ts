@@ -25,8 +25,18 @@ const parseTask = (value: unknown): Task | null => {
     return null;
   }
 
-  const { id, title, notes, dueAt, hasTime, priority, tags, done, createdAt } =
-    value;
+  const {
+    id,
+    title,
+    notes,
+    dueAt,
+    hasTime,
+    priority,
+    tags,
+    done,
+    createdAt,
+    noteId,
+  } = value;
 
   if (typeof id !== "string" || id.trim().length === 0) {
     return null;
@@ -66,6 +76,15 @@ const parseTask = (value: unknown): Task | null => {
     return null;
   }
 
+  const normalizedNoteId =
+    typeof noteId === "string" && noteId.trim().length > 0
+      ? noteId.trim()
+      : null;
+
+  if (noteId !== undefined && noteId !== null && normalizedNoteId === null) {
+    return null;
+  }
+
   return {
     id: id.trim(),
     title,
@@ -76,6 +95,7 @@ const parseTask = (value: unknown): Task | null => {
     tags: [...tags],
     done,
     createdAt,
+    ...(normalizedNoteId ? { noteId: normalizedNoteId } : {}),
   };
 };
 

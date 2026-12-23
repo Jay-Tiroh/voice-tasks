@@ -108,7 +108,14 @@ const supportsContinuousRecognition = (): boolean => {
   return typeof Platform.Version === "number" && Platform.Version >= 33;
 };
 
-export function useVoiceCapture() {
+export type UseVoiceCaptureOptions = {
+  transcribeOnly?: boolean;
+  onTranscript?: (transcript: string) => void;
+};
+
+export function useVoiceCapture(options: UseVoiceCaptureOptions = {}) {
+  const transcribeOnly = options.transcribeOnly ?? false;
+  const onTranscriptRef = useRef(options.onTranscript);
   const [state, setState] = useState<VoiceCaptureState>(INITIAL_STATE);
   const stateRef = useRef<VoiceCaptureState>(INITIAL_STATE);
   const runRef = useRef(0);
@@ -130,6 +137,10 @@ export function useVoiceCapture() {
     () => {},
   );
   const finalizeSessionRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    onTranscriptRef.current = options.onTranscript;
+  }, [options.onTranscript]);
 
   const updateState = useCallback(
     (updater: (previous: VoiceCaptureState) => VoiceCaptureState) => {
@@ -254,6 +265,14 @@ export function useVoiceCapture() {
       restartPaused: false,
     }));
 
+    if (transcribeOnly) {
+      const onTranscript = onTranscriptRef.current;
+
+      updateState(() => ({ ...INITIAL_STATE, transcript: displayed }));
+      onTranscript?.(displayed);
+      return;
+    }
+
     const isCurrent = () =>
       run === runRef.current && extractionId === extractionTokenRef.current;
     const finishWithLocalDrafts = (reason: ExtractionFailureReason) => {
@@ -314,6 +333,7 @@ export function useVoiceCapture() {
     clearTimers,
     commitInterimToState,
     settleWithIssue,
+    transcribeOnly,
     updateState,
   ]);
 
