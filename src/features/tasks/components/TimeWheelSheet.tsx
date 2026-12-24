@@ -36,9 +36,9 @@ export function TimeWheelSheet({
       ref={sheetRef}
       visible={visible}
       onClose={onClose}
-      enablePanDownToClose={false}
+      enablePanDownToClose
       enableContentPanningGesture={false}
-      enableHandlePanningGesture={false}
+      enableHandlePanningGesture
     >
       <View className="gap-4 px-5 pt-2">
         <View className="flex-row items-center justify-between">
