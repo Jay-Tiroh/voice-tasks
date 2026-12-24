@@ -8,7 +8,10 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { EaseView } from "react-native-ease/uniwind";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { tv } from "tailwind-variants";
+
+import { useSheetContentPanningLock } from "@/shared/components/ui";
 
 const ITEM_HEIGHT = 36;
 const VISIBLE_ITEMS = 3;
@@ -218,31 +221,38 @@ function WheelColumn<T extends WheelItem>({
     );
   };
 
+  const nativeGesture = useMemo(
+    () => Gesture.Native().shouldCancelWhenOutside(false),
+    [],
+  );
+
   return (
-    <FlatList
-      ref={listRef}
-      className={styles.column()}
-      style={{ height: ITEM_HEIGHT * VISIBLE_ITEMS }}
-      contentContainerStyle={{ paddingVertical: ITEM_HEIGHT }}
-      data={data}
-      keyExtractor={(item, index) => `${String(item)}-${index}`}
-      renderItem={renderItem}
-      getItemLayout={getItemLayout}
-      initialScrollIndex={initialIndex}
-      initialNumToRender={VISIBLE_ITEMS + 2}
-      maxToRenderPerBatch={VISIBLE_ITEMS + 2}
-      windowSize={5}
-      showsVerticalScrollIndicator={false}
-      snapToInterval={ITEM_HEIGHT}
-      decelerationRate="fast"
-      nestedScrollEnabled
-      scrollEventThrottle={16}
-      onScroll={handleScroll}
-      onScrollBeginDrag={handleScrollBeginDrag}
-      onScrollEndDrag={handleScrollEndDrag}
-      onMomentumScrollBegin={handleMomentumScrollBegin}
-      onMomentumScrollEnd={handleMomentumScrollEnd}
-    />
+    <GestureDetector gesture={nativeGesture}>
+      <FlatList
+        ref={listRef}
+        className={styles.column()}
+        style={{ height: ITEM_HEIGHT * VISIBLE_ITEMS }}
+        contentContainerStyle={{ paddingVertical: ITEM_HEIGHT }}
+        data={data}
+        keyExtractor={(item, index) => `${String(item)}-${index}`}
+        renderItem={renderItem}
+        getItemLayout={getItemLayout}
+        initialScrollIndex={initialIndex}
+        initialNumToRender={VISIBLE_ITEMS + 2}
+        maxToRenderPerBatch={VISIBLE_ITEMS + 2}
+        windowSize={5}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={ITEM_HEIGHT}
+        decelerationRate="fast"
+        nestedScrollEnabled
+        scrollEventThrottle={16}
+        onScroll={handleScroll}
+        onScrollBeginDrag={handleScrollBeginDrag}
+        onScrollEndDrag={handleScrollEndDrag}
+        onMomentumScrollBegin={handleMomentumScrollBegin}
+        onMomentumScrollEnd={handleMomentumScrollEnd}
+      />
+    </GestureDetector>
   );
 }
 
@@ -253,6 +263,7 @@ export type TimeWheelProps = {
 };
 
 export function TimeWheel({ hour, minute, onChange }: TimeWheelProps) {
+  useSheetContentPanningLock();
   const styles = timeWheelStyles();
   const hour12 = to12Hour(hour);
   const meridiem: Meridiem = hour < 12 ? "AM" : "PM";

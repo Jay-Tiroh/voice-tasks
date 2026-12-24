@@ -1,5 +1,6 @@
 export {
   AppBottomSheet,
+  useSheetContentPanningLock,
   type AppBottomSheetProps,
   type AppBottomSheetRef,
 } from "./AppBottomSheet";

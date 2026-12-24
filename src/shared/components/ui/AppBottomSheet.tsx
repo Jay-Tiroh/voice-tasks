@@ -6,10 +6,13 @@ import {
 } from "@gorhom/bottom-sheet";
 import type { BlurTint } from "expo-blur";
 import {
+  createContext,
   forwardRef,
   useCallback,
+  useContext,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   type ComponentRef,
@@ -38,6 +41,30 @@ export type AppBottomSheetRef = {
   present: () => void;
   dismiss: () => void;
 };
+
+type SheetContentPanningContextValue = {
+  acquireContentPanningLock: () => () => void;
+};
+
+const SheetContentPanningContext =
+  createContext<SheetContentPanningContextValue | null>(null);
+
+/**
+ * Disables the enclosing sheet's content panning while the calling component is
+ * mounted, so nested scrollables and wheels own their drag gestures. The
+ * sheet's handle remains draggable.
+ */
+export function useSheetContentPanningLock() {
+  const context = useContext(SheetContentPanningContext);
+
+  useEffect(() => {
+    if (!context) {
+      return;
+    }
+
+    return context.acquireContentPanningLock();
+  }, [context]);
+}
 
 export type AppBottomSheetProps = {
   visible: boolean;
@@ -132,6 +159,8 @@ export const AppBottomSheet = forwardRef<
   const sheetRef = useRef<ComponentRef<typeof BottomSheetModal>>(null);
   const contentRef = useRef<ComponentRef<typeof View>>(null);
   const presentedRef = useRef(false);
+  const panningLocksRef = useRef(new Set<symbol>());
+  const [contentPanningLocked, setContentPanningLocked] = useState(false);
   const [keyboardOverlap, setKeyboardOverlap] = useState(0);
   const insets = useSafeAreaInsets();
   const { theme } = useUniwind();
@@ -225,6 +254,26 @@ export const AppBottomSheet = forwardRef<
     };
   }, [visible]);
 
+  const acquireContentPanningLock = useCallback(() => {
+    const id = Symbol("sheet-content-panning-lock");
+
+    panningLocksRef.current.add(id);
+    setContentPanningLocked(true);
+
+    return () => {
+      panningLocksRef.current.delete(id);
+
+      if (panningLocksRef.current.size === 0) {
+        setContentPanningLocked(false);
+      }
+    };
+  }, []);
+
+  const contentPanningContext = useMemo(
+    () => ({ acquireContentPanningLock }),
+    [acquireContentPanningLock],
+  );
+
   const handleDismiss = useCallback(() => {
     presentedRef.current = false;
     onClose();
@@ -242,35 +291,39 @@ export const AppBottomSheet = forwardRef<
   );
 
   return (
-    <BottomSheetModal
-      ref={sheetRef}
-      enableDynamicSizing
-      maxDynamicContentSize={maxDynamicContentSize}
-      enablePanDownToClose={enablePanDownToClose}
-      enableContentPanningGesture={enableContentPanningGesture}
-      enableHandlePanningGesture={enableHandlePanningGesture}
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
-      backdropComponent={renderBackdrop}
-      onDismiss={handleDismiss}
-      onChange={onChange}
-      backgroundStyle={{
-        backgroundColor: background,
-        borderTopLeftRadius: 28,
-        borderTopRightRadius: 28,
-      }}
-      handleIndicatorStyle={{ backgroundColor: border }}
-    >
-      <BottomSheetView>
-        <View
-          style={{
-            paddingBottom: insets.bottom + 20 + keyboardOverlap,
-          }}
-        >
-          <View ref={contentRef}>{children}</View>
-        </View>
-      </BottomSheetView>
-    </BottomSheetModal>
+    <SheetContentPanningContext.Provider value={contentPanningContext}>
+      <BottomSheetModal
+        ref={sheetRef}
+        enableDynamicSizing
+        maxDynamicContentSize={maxDynamicContentSize}
+        enablePanDownToClose={enablePanDownToClose}
+        enableContentPanningGesture={
+          enableContentPanningGesture && !contentPanningLocked
+        }
+        enableHandlePanningGesture={enableHandlePanningGesture}
+        keyboardBehavior="interactive"
+        keyboardBlurBehavior="restore"
+        android_keyboardInputMode="adjustResize"
+        backdropComponent={renderBackdrop}
+        onDismiss={handleDismiss}
+        onChange={onChange}
+        backgroundStyle={{
+          backgroundColor: background,
+          borderTopLeftRadius: 28,
+          borderTopRightRadius: 28,
+        }}
+        handleIndicatorStyle={{ backgroundColor: border }}
+      >
+        <BottomSheetView>
+          <View
+            style={{
+              paddingBottom: insets.bottom + 20 + keyboardOverlap,
+            }}
+          >
+            <View ref={contentRef}>{children}</View>
+          </View>
+        </BottomSheetView>
+      </BottomSheetModal>
+    </SheetContentPanningContext.Provider>
   );
 });
