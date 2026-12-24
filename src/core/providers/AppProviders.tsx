@@ -8,7 +8,7 @@ import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { useNavigationTheme } from "@/core/theme";
-import { AppToast } from "@/shared/components/ui";
+import { AppToast, SheetBlurTarget } from "@/shared/components/ui";
 
 type AppProvidersProps = {
   children: ReactNode;
@@ -35,10 +35,12 @@ export function AppProviders({ children }: AppProvidersProps) {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={navigationTheme}>
         <BottomSheetModalProvider>
-          <View className="flex-1 bg-background">
-            <StatusBar style={navigationTheme.dark ? "light" : "dark"} />
-            {children}
-          </View>
+          <SheetBlurTarget>
+            <View className="flex-1 bg-background">
+              <StatusBar style={navigationTheme.dark ? "light" : "dark"} />
+              {children}
+            </View>
+          </SheetBlurTarget>
         </BottomSheetModalProvider>
       </ThemeProvider>
       <AppToast />

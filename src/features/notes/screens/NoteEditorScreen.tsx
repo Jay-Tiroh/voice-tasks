@@ -17,11 +17,17 @@ import { AppState, Keyboard, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 
+import { useTasksStore } from "@/features/tasks";
 import {
+  AI_FALLBACK_NOTICES,
   describeVoiceIssue,
   MicButton,
+  organizeWithAiAsync,
+  parseTaskPhrases,
   useVoiceCapture,
   type MicButtonState,
+  type OrganizeAnswer,
+  type OrganizedNoteResult,
 } from "@/features/voice";
 import {
   AppText,
@@ -31,13 +37,26 @@ import {
   IconButton,
   Screen,
 } from "@/shared/components/ui";
-import { showErrorToast } from "@/shared/utils/toast";
+import {
+  showErrorToast,
+  showInfoToast,
+  showUpdateToast,
+  showWarningToast,
+} from "@/shared/utils/toast";
 
-import { ReviewTasksSheet } from "../components/ReviewTasksSheet";
+import {
+  OrganizeReviewSheet,
+  type OrganizeAcceptPayload,
+} from "../components/OrganizeReviewSheet";
 import { notesRepository } from "../data/notes.repository";
 import { useNotesStore } from "../store/notes.store";
 import type { Note } from "../types/note.types";
+import { getNoteDisplayTitle } from "../utils/note-content";
 import { formatNoteTimestamp } from "../utils/note-date";
+import {
+  filterNewDrafts,
+  getExistingTaskSignatures,
+} from "../utils/note-tasks";
 
 const AUTOSAVE_DELAY_MS = 500;
 
@@ -52,6 +71,8 @@ export function NoteEditorScreen({
   const addNote = useNotesStore((state) => state.addNote);
   const updateNote = useNotesStore((state) => state.updateNote);
   const deleteNote = useNotesStore((state) => state.deleteNote);
+  const addTask = useTasksStore((state) => state.addTask);
+  const deleteTask = useTasksStore((state) => state.deleteTask);
   const [initialNote] = useState<Note | undefined>(() =>
     noteIdProp ? notesRepository.get(noteIdProp) : undefined,
   );
@@ -67,7 +88,11 @@ export function NoteEditorScreen({
   const [selection, setSelection] = useState<
     { start: number; end: number } | undefined
   >(undefined);
-  const [reviewVisible, setReviewVisible] = useState(false);
+  const [organizeVisible, setOrganizeVisible] = useState(false);
+  const [organizeLoading, setOrganizeLoading] = useState(false);
+  const [organizeResult, setOrganizeResult] =
+    useState<OrganizedNoteResult | null>(null);
+  const [organizeFallback, setOrganizeFallback] = useState<string | null>(null);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [keyboardOverlap, setKeyboardOverlap] = useState(0);
   const rootRef = useRef<ComponentRef<typeof View>>(null);
@@ -346,9 +371,212 @@ export function NoteEditorScreen({
     setSaving(true);
   };
 
-  const handleMakeTasks = () => {
-    persistRef.current(false);
-    setReviewVisible(true);
+  const applyOrganizeResult = (next: OrganizedNoteResult) => {
+    setOrganizeResult(next);
+  };
+
+  const filterForNote = (
+    tasks: OrganizedNoteResult["tasks"],
+    id: string | null,
+  ) => {
+    const existing = getExistingTaskSignatures(
+      useTasksStore.getState().tasks,
+      id,
+    );
+
+    return filterNewDrafts(tasks, existing);
+  };
+
+  const handleOrganize = async () => {
+    if (organizeLoading) {
+      return;
+    }
+
+    const rawTitle = titleRef.current;
+    const rawBody = bodyRef.current;
+    const text = rawBody.trim() || rawTitle.trim();
+
+    if (!text) {
+      showErrorToast({
+        title: "Nothing to organize",
+        message: "Write something in this note first.",
+      });
+      return;
+    }
+
+    const id = persistRef.current(false);
+
+    setOrganizeLoading(true);
+
+    const ai = await organizeWithAiAsync({
+      text,
+      title: rawTitle.trim() || undefined,
+    });
+
+    setOrganizeLoading(false);
+
+    if (ai.ok) {
+      setOrganizeFallback(null);
+      applyOrganizeResult({
+        ...ai.result,
+        tasks: filterForNote(ai.result.tasks, id),
+      });
+      setOrganizeVisible(true);
+      return;
+    }
+
+    const notice = AI_FALLBACK_NOTICES[ai.reason];
+
+    showWarningToast({
+      title: "AI unavailable",
+      message: notice,
+    });
+    setOrganizeFallback(notice);
+    applyOrganizeResult({
+      title:
+        rawTitle.trim() ||
+        getNoteDisplayTitle({ title: rawTitle, body: rawBody }),
+      organizedNote: rawBody.trim() || rawTitle.trim(),
+      tasks: filterForNote(parseTaskPhrases(text), id),
+      questions: [],
+    });
+    setOrganizeVisible(true);
+  };
+
+  const handleOrganizeAnswers = async (
+    answers: OrganizeAnswer[],
+    skippedQuestions: string[],
+  ) => {
+    const rawTitle = titleRef.current;
+    const rawBody = bodyRef.current;
+    const text = rawBody.trim() || rawTitle.trim();
+
+    if (!text || organizeLoading) {
+      return;
+    }
+
+    setOrganizeLoading(true);
+
+    const ai = await organizeWithAiAsync({
+      text,
+      title: rawTitle.trim() || undefined,
+      answers,
+      skippedQuestions,
+    });
+
+    setOrganizeLoading(false);
+
+    if (ai.ok) {
+      setOrganizeFallback(null);
+      applyOrganizeResult({
+        ...ai.result,
+        tasks: filterForNote(ai.result.tasks, noteIdRef.current),
+      });
+      return;
+    }
+
+    const notice = AI_FALLBACK_NOTICES[ai.reason];
+
+    showWarningToast({
+      title: "AI unavailable",
+      message: notice,
+    });
+    setOrganizeFallback(notice);
+    setOrganizeResult((current) =>
+      current
+        ? {
+            ...current,
+            tasks: filterForNote(parseTaskPhrases(text), noteIdRef.current),
+            questions: [],
+          }
+        : current,
+    );
+  };
+
+  const handleOrganizeAccept = (payload: OrganizeAcceptPayload) => {
+    const id = noteIdRef.current ?? persistRef.current(false);
+    const originalTitle = titleRef.current;
+    const originalBody = bodyRef.current;
+    const originalPinned = pinnedRef.current;
+    const nextTitle = payload.title.trim() || originalTitle;
+    const nextBody = payload.body;
+
+    titleRef.current = nextTitle;
+    bodyRef.current = nextBody;
+    setTitle(nextTitle);
+    setBody(nextBody);
+    setSaving(false);
+
+    if (id) {
+      const updated = updateNote(id, { title: nextTitle, body: nextBody });
+
+      if (updated) {
+        lastSavedRef.current = {
+          title: nextTitle,
+          body: nextBody,
+          pinned: originalPinned,
+        };
+        setLastSavedAt(updated.updatedAt);
+      }
+    }
+
+    const addedTaskIds: string[] = [];
+
+    payload.tasks.forEach((draft) => {
+      const task = addTask({
+        title: draft.title,
+        dueAt: draft.dueAt,
+        hasTime: draft.dueAt !== null && draft.hasTime,
+        priority: draft.priority,
+        noteId: id ?? undefined,
+      });
+
+      addedTaskIds.push(task.id);
+    });
+
+    setOrganizeVisible(false);
+
+    const restoreOriginal = () => {
+      titleRef.current = originalTitle;
+      bodyRef.current = originalBody;
+      setTitle(originalTitle);
+      setBody(originalBody);
+
+      if (id) {
+        const restored = updateNote(id, {
+          title: originalTitle,
+          body: originalBody,
+        });
+
+        if (restored) {
+          lastSavedRef.current = {
+            title: originalTitle,
+            body: originalBody,
+            pinned: originalPinned,
+          };
+          setLastSavedAt(restored.updatedAt);
+        }
+      }
+
+      addedTaskIds.forEach((taskId) => deleteTask(taskId));
+
+      showInfoToast({
+        title: "Undone",
+        message: "Original note restored.",
+      });
+    };
+
+    showUpdateToast({
+      title: "Note organized",
+      message:
+        addedTaskIds.length > 0
+          ? `${addedTaskIds.length} ${
+              addedTaskIds.length === 1 ? "task" : "tasks"
+            } added.`
+          : "Note updated.",
+      actionLabel: "Undo",
+      onActionPress: restoreOriginal,
+    });
   };
 
   const handleDictate = () => {
@@ -544,12 +772,14 @@ export function NoteEditorScreen({
 
         <View className="flex-row items-center justify-between gap-4">
           <Button
-            onPress={handleMakeTasks}
+            onPress={() => void handleOrganize()}
+            loading={organizeLoading}
+            disabled={organizeLoading}
             leftIcon={
               <ListChecks size={18} color={primaryForeground} weight="bold" />
             }
           >
-            Make tasks
+            Organize
           </Button>
           <MicButton
             size="sm"
@@ -568,11 +798,20 @@ export function NoteEditorScreen({
         </View>
       </View>
 
-      <ReviewTasksSheet
-        visible={reviewVisible}
-        noteId={noteId}
-        body={body}
-        onClose={() => setReviewVisible(false)}
+      <OrganizeReviewSheet
+        visible={organizeVisible}
+        result={organizeResult}
+        loading={organizeLoading}
+        fallbackNotice={organizeFallback}
+        onSubmitAnswers={(answers, skipped) =>
+          void handleOrganizeAnswers(answers, skipped)
+        }
+        onAccept={handleOrganizeAccept}
+        onClose={() => {
+          setOrganizeVisible(false);
+          setOrganizeResult(null);
+          setOrganizeFallback(null);
+        }}
       />
     </View>
   );

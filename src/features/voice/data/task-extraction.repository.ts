@@ -11,8 +11,8 @@ import { APPWRITE_CONFIG } from "@/core/config/appwrite";
 
 import type { VoiceDraft } from "../types/voice.types";
 import {
-  extractedTasksSchema,
-  type ExtractedTask,
+  organizedNoteResponseSchema,
+  type OrganizedTask,
 } from "../validation/extraction.validation";
 
 const EXTRACTION_TIMEOUT_MS = 15_000;
@@ -20,15 +20,43 @@ const functions = new Functions(appwriteClient);
 const TIMEOUT = Symbol("timeout");
 
 export type ExtractionFailureReason =
-  | "offline"
-  | "timeout"
-  | "rate-limited"
-  | "invalid"
-  | "unavailable";
+  "offline" | "timeout" | "rate-limited" | "invalid" | "unavailable";
+
+export const AI_FALLBACK_NOTICES: Record<ExtractionFailureReason, string> = {
+  offline: "You're offline, so tasks were parsed on this device.",
+  timeout: "AI took too long, so tasks were parsed on this device.",
+  "rate-limited": "AI is busy right now, so tasks were parsed on this device.",
+  invalid:
+    "AI couldn't read that reliably, so tasks were parsed on this device.",
+  unavailable: "AI isn't available, so tasks were parsed on this device.",
+};
+
+export type OrganizedNoteResult = {
+  title: string;
+  organizedNote: string;
+  tasks: VoiceDraft[];
+  questions: string[];
+};
 
 export type VoiceTaskExtractionResult =
-  | { ok: true; drafts: VoiceDraft[] }
+  | { ok: true; drafts: VoiceDraft[]; questions: string[] }
   | { ok: false; reason: ExtractionFailureReason };
+
+export type OrganizeAiResult =
+  | { ok: true; result: OrganizedNoteResult }
+  | { ok: false; reason: ExtractionFailureReason };
+
+export type OrganizeAnswer = {
+  question: string;
+  answer: string;
+};
+
+export type OrganizeInput = {
+  text: string;
+  title?: string;
+  answers?: OrganizeAnswer[];
+  skippedQuestions?: string[];
+};
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -83,7 +111,7 @@ export async function isOnlineAsync(): Promise<boolean> {
   }
 }
 
-const toVoiceDraft = (task: ExtractedTask): VoiceDraft | null => {
+const toVoiceDraft = (task: OrganizedTask): VoiceDraft | null => {
   const title = task.title.trim();
 
   if (!title) {
@@ -91,7 +119,6 @@ const toVoiceDraft = (task: ExtractedTask): VoiceDraft | null => {
   }
 
   let dueAt: string | null = null;
-  let hasTime = false;
 
   if (task.date) {
     const [year, month, day] = task.date.split("-").map(Number);
@@ -101,23 +128,14 @@ const toVoiceDraft = (task: ExtractedTask): VoiceDraft | null => {
       return null;
     }
 
-    if (task.time) {
-      const [hour, minute] = task.time.split(":").map(Number);
-
-      dueDate.setHours(hour, minute, 0, 0);
-      hasTime = true;
-    } else {
-      dueDate.setHours(0, 0, 0, 0);
-    }
-
+    dueDate.setHours(0, 0, 0, 0);
     dueAt = dueDate.toISOString();
   }
 
   return {
     title,
     dueAt,
-    hasTime,
-    priority: task.priority ?? undefined,
+    hasTime: false,
   };
 };
 
@@ -133,10 +151,23 @@ const failureForStatus = (status: number): ExtractionFailureReason => {
   return "unavailable";
 };
 
-export async function extractTasksWithAiAsync(
-  transcript: string,
+const cleanAnswers = (answers: OrganizeAnswer[] | undefined) =>
+  (answers ?? [])
+    .map((item) => ({
+      question: item.question.trim(),
+      answer: item.answer.trim(),
+    }))
+    .filter((item) => item.question.length > 0 && item.answer.length > 0);
+
+const cleanSkippedQuestions = (questions: string[] | undefined) =>
+  (questions ?? [])
+    .map((question) => question.trim())
+    .filter((question) => question.length > 0);
+
+export async function organizeWithAiAsync(
+  input: OrganizeInput,
   now = new Date(),
-): Promise<VoiceTaskExtractionResult> {
+): Promise<OrganizeAiResult> {
   if (!(await isOnlineAsync())) {
     return { ok: false, reason: "offline" };
   }
@@ -156,9 +187,12 @@ export async function extractTasksWithAiAsync(
     const pending = functions.createExecution({
       functionId: APPWRITE_CONFIG.parseTasksFunctionId,
       body: JSON.stringify({
-        transcript,
+        text: input.text,
+        title: input.title,
         currentDateTime: formatLocalDateTime(now),
         timezone: getTimeZone(),
+        answers: cleanAnswers(input.answers),
+        skippedQuestions: cleanSkippedQuestions(input.skippedQuestions),
       }),
       async: false,
       method: ExecutionMethod.POST,
@@ -197,23 +231,48 @@ export async function extractTasksWithAiAsync(
     return { ok: false, reason: "invalid" };
   }
 
-  const validated = extractedTasksSchema.safeParse(parsedBody);
+  const validated = organizedNoteResponseSchema.safeParse(parsedBody);
 
   if (!validated.success) {
     return { ok: false, reason: "invalid" };
   }
 
-  const drafts: VoiceDraft[] = [];
+  const tasks: VoiceDraft[] = [];
 
-  for (const task of validated.data) {
+  for (const task of validated.data.tasks) {
     const draft = toVoiceDraft(task);
 
     if (!draft) {
       return { ok: false, reason: "invalid" };
     }
 
-    drafts.push(draft);
+    tasks.push(draft);
   }
 
-  return { ok: true, drafts };
+  return {
+    ok: true,
+    result: {
+      title: validated.data.title,
+      organizedNote: validated.data.organizedNote,
+      tasks,
+      questions: validated.data.questions,
+    },
+  };
+}
+
+export async function extractTasksWithAiAsync(
+  transcript: string,
+  now = new Date(),
+): Promise<VoiceTaskExtractionResult> {
+  const result = await organizeWithAiAsync({ text: transcript }, now);
+
+  if (!result.ok) {
+    return result;
+  }
+
+  return {
+    ok: true,
+    drafts: result.result.tasks,
+    questions: result.result.questions,
+  };
 }

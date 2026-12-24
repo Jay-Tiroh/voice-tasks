@@ -13,9 +13,15 @@ export {
   type VoiceIssuePanelProps,
 } from "./components/VoiceIssuePanel";
 export {
+  AI_FALLBACK_NOTICES,
   extractTasksWithAiAsync,
   isOnlineAsync,
+  organizeWithAiAsync,
   type ExtractionFailureReason,
+  type OrganizeAiResult,
+  type OrganizeAnswer,
+  type OrganizedNoteResult,
+  type OrganizeInput,
   type VoiceTaskExtractionResult,
 } from "./data/task-extraction.repository";
 export {

@@ -1,32 +1,22 @@
 import { Ionicons } from "@expo/vector-icons";
-import {
-  BottomSheetBackdrop,
-  BottomSheetModal,
-  BottomSheetView,
-  type BottomSheetBackdropProps,
-} from "@gorhom/bottom-sheet";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ComponentRef,
-  type ComponentType,
-} from "react";
-import { BackHandler, Keyboard, Platform, View } from "react-native";
+import { useRef, useState, type ComponentType } from "react";
+import { View } from "react-native";
 import { EaseView } from "react-native-ease/uniwind";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 
 import {
+  AppBottomSheet,
   AppText,
   Button,
   Card,
   IconButton,
   TextField,
+  type AppBottomSheetRef,
 } from "@/shared/components/ui";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
+import { showWarningToast } from "@/shared/utils/toast";
 
+import { AI_FALLBACK_NOTICES } from "../data/task-extraction.repository";
 import { useVoiceCapture } from "../hooks/useVoiceCapture";
 import type {
   VoiceDraft,
@@ -49,7 +39,14 @@ export function RecordTaskModal({
   onSave,
   ScheduleEditor,
 }: RecordTaskModalProps) {
-  const capture = useVoiceCapture();
+  const capture = useVoiceCapture({
+    onFallback: (reason) => {
+      showWarningToast({
+        title: "AI unavailable",
+        message: AI_FALLBACK_NOTICES[reason],
+      });
+    },
+  });
   const {
     abort,
     cancel,
@@ -62,98 +59,18 @@ export function RecordTaskModal({
   } = capture;
   const [typedMode, setTypedMode] = useState(false);
   const [typedPhrase, setTypedPhrase] = useState("");
-  const [keyboardOverlap, setKeyboardOverlap] = useState(0);
-  const sheetRef = useRef<ComponentRef<typeof BottomSheetModal>>(null);
-  const contentRef = useRef<ComponentRef<typeof View>>(null);
-  const keyboardVisibleRef = useRef(false);
-  const insets = useSafeAreaInsets();
+  const sheetRef = useRef<AppBottomSheetRef>(null);
   const reducedMotion = useReducedMotion();
-  const [foreground, placeholder, background, border] = useCSSVariable([
+  const [foreground, placeholder] = useCSSVariable([
     "--color-foreground",
     "--color-placeholder",
-    "--color-background",
-    "--color-border",
-  ]) as [string, string, string, string];
-
-  useEffect(() => {
-    if (visible) {
-      sheetRef.current?.present();
-    }
-  }, [visible]);
-
-  useEffect(() => {
-    if (!visible) {
-      keyboardVisibleRef.current = false;
-      return;
-    }
-
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        abort();
-        sheetRef.current?.dismiss();
-        return true;
-      },
-    );
-
-    return () => subscription.remove();
-  }, [visible, abort]);
-
-  useEffect(() => {
-    if (!visible || Platform.OS !== "android") {
-      return;
-    }
-
-    const measureOverlap = (keyboardTop: number) => {
-      const node = contentRef.current;
-
-      if (!node) {
-        return;
-      }
-
-      node.measureInWindow((_x, y, _width, height) => {
-        const overlap = Math.max(0, y + height - keyboardTop);
-
-        setKeyboardOverlap(overlap > 0 ? overlap + 12 : 0);
-      });
-    };
-
-    const showSubscription = Keyboard.addListener(
-      "keyboardDidShow",
-      (event) => {
-        if (keyboardVisibleRef.current) {
-          return;
-        }
-
-        keyboardVisibleRef.current = true;
-        const keyboardTop = event.endCoordinates.screenY;
-
-        requestAnimationFrame(() => measureOverlap(keyboardTop));
-      },
-    );
-    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
-      keyboardVisibleRef.current = false;
-      setKeyboardOverlap(0);
-    });
-
-    return () => {
-      showSubscription.remove();
-      hideSubscription.remove();
-    };
-  }, [visible]);
+  ]) as [string, string];
 
   const handleDismiss = () => {
     cancel();
     setTypedMode(false);
     setTypedPhrase("");
-    setKeyboardOverlap(0);
     onClose();
-  };
-
-  const handleSheetChange = (index: number) => {
-    if (index === -1) {
-      abort();
-    }
   };
 
   const closeSheet = () => {
@@ -220,19 +137,6 @@ export function RecordTaskModal({
   const handleDiscard = () => {
     closeSheet();
   };
-
-  const renderBackdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop
-        {...props}
-        appearsOnIndex={0}
-        disappearsOnIndex={-1}
-        opacity={0.4}
-        pressBehavior="close"
-      />
-    ),
-    [],
-  );
 
   const hasIssue = capture.issue !== null && capture.status === "idle";
   const viewKey = typedMode ? "typed" : hasIssue ? "issue" : capture.status;
@@ -530,61 +434,37 @@ export function RecordTaskModal({
   };
 
   return (
-    <BottomSheetModal
-      ref={sheetRef}
-      enableDynamicSizing
-      enablePanDownToClose
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
-      backdropComponent={renderBackdrop}
-      onDismiss={handleDismiss}
-      onChange={handleSheetChange}
-      backgroundStyle={{
-        backgroundColor: background,
-        borderTopLeftRadius: 28,
-        borderTopRightRadius: 28,
-      }}
-      handleIndicatorStyle={{ backgroundColor: border }}
-    >
-      <BottomSheetView>
-        <View
-          style={{
-            paddingBottom: insets.bottom + 20 + keyboardOverlap,
-          }}
-        >
-          <View ref={contentRef} className="gap-4 px-5 pt-2">
-            <View className="flex-row items-center justify-between">
-              <AppText variant="heading">{headerTitle}</AppText>
-              <IconButton
-                variant="ghost"
-                accessibilityLabel="Close voice task sheet"
-                onPress={closeSheet}
-                icon={<Ionicons name="close" size={20} color={foreground} />}
-              />
-            </View>
-
-            {capture.aiNoticeText ? (
-              <AppText variant="caption" tone="muted">
-                {capture.aiNoticeText}
-              </AppText>
-            ) : null}
-
-            <EaseView
-              key={viewKey}
-              initialAnimate={
-                reducedMotion
-                  ? { opacity: 1, translateY: 0 }
-                  : { opacity: 0, translateY: 8 }
-              }
-              animate={{ opacity: 1, translateY: 0 }}
-              transition={transition}
-            >
-              {renderContent()}
-            </EaseView>
-          </View>
+    <AppBottomSheet ref={sheetRef} visible={visible} onClose={handleDismiss}>
+      <View className="gap-4 px-5 pt-2">
+        <View className="flex-row items-center justify-between">
+          <AppText variant="heading">{headerTitle}</AppText>
+          <IconButton
+            variant="ghost"
+            accessibilityLabel="Close voice task sheet"
+            onPress={closeSheet}
+            icon={<Ionicons name="close" size={20} color={foreground} />}
+          />
         </View>
-      </BottomSheetView>
-    </BottomSheetModal>
+
+        {capture.aiNoticeText ? (
+          <AppText variant="caption" tone="muted">
+            {capture.aiNoticeText}
+          </AppText>
+        ) : null}
+
+        <EaseView
+          key={viewKey}
+          initialAnimate={
+            reducedMotion
+              ? { opacity: 1, translateY: 0 }
+              : { opacity: 0, translateY: 8 }
+          }
+          animate={{ opacity: 1, translateY: 0 }}
+          transition={transition}
+        >
+          {renderContent()}
+        </EaseView>
+      </View>
+    </AppBottomSheet>
   );
 }

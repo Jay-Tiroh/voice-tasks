@@ -1,16 +1,14 @@
 import { router } from "expo-router";
 import { MagnifyingGlass, NotePencil, X } from "phosphor-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 
-import { describeVoiceIssue, useVoiceCapture } from "@/features/voice";
 import {
   AppText,
   Button,
   CaptureFab,
-  Card,
   EmptyState,
   HeaderBackdrop,
   IconButton,
@@ -19,11 +17,11 @@ import {
   TextField,
   ThemeSwitcher,
 } from "@/shared/components/ui";
-import { showErrorToast } from "@/shared/utils/toast";
 
 import { NoteActionsSheet } from "../components/NoteActionsSheet";
 import { NoteCard } from "../components/NoteCard";
 import { NoteDeleteDialog } from "../components/NoteDeleteDialog";
+import { RecordNoteSheet } from "../components/RecordNoteSheet";
 import { useNotesStore } from "../store/notes.store";
 import type { Note } from "../types/note.types";
 import {
@@ -32,32 +30,13 @@ import {
   sortNotesByUpdatedAt,
 } from "../utils/note-content";
 
-const VOICE_STATUS_LABELS = {
-  preparing: "Getting ready…",
-  listening: "Listening…",
-  processing: "Finishing…",
-} as const;
-
 export function NotesScreen() {
   const insets = useSafeAreaInsets();
   const notes = useNotesStore((state) => state.notes);
   const addNote = useNotesStore((state) => state.addNote);
   const setNotePinned = useNotesStore((state) => state.setNotePinned);
   const deleteNote = useNotesStore((state) => state.deleteNote);
-  const capture = useVoiceCapture({
-    transcribeOnly: true,
-    onTranscript: (transcript) => {
-      const text = transcript.trim();
-
-      if (!text) {
-        return;
-      }
-
-      const note = addNote({ body: text });
-
-      router.push({ pathname: "/note/[id]", params: { id: note.id } });
-    },
-  });
+  const [recordVisible, setRecordVisible] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [actionNoteId, setActionNoteId] = useState<string | null>(null);
@@ -96,59 +75,29 @@ export function NotesScreen() {
     ? (notes.find((note) => note.id === deleteNoteId) ?? null)
     : null;
 
-  const recordingActive =
-    capture.status === "preparing" ||
-    capture.status === "listening" ||
-    capture.status === "processing";
-
-  const voiceStatus = capture.status;
-  const voiceIssue = capture.issue;
-  const cancelVoice = capture.cancel;
-
-  useEffect(() => {
-    if (voiceStatus !== "idle" || !voiceIssue) {
-      return;
-    }
-
-    const description = describeVoiceIssue(voiceIssue, "note");
-
-    showErrorToast({
-      title: description.title,
-      message: description.message,
-    });
-    cancelVoice();
-  }, [voiceStatus, voiceIssue, cancelVoice]);
-
   const openNewNote = () => {
     router.push("/note/new");
   };
 
-  const handleTypePress = () => {
-    if (recordingActive) {
-      cancelVoice();
+  const handleSaveRecordedNote = (transcript: string) => {
+    const text = transcript.trim();
+
+    if (!text) {
+      return;
     }
 
+    const note = addNote({ body: text });
+
+    router.push({ pathname: "/note/[id]", params: { id: note.id } });
+  };
+
+  const handleTypeInstead = () => {
+    setRecordVisible(false);
     openNewNote();
   };
 
   const handleOpenNote = (noteId: string) => {
     router.push({ pathname: "/note/[id]", params: { id: noteId } });
-  };
-
-  const handleRecordPress = () => {
-    if (capture.status === "listening") {
-      if (capture.restartPaused) {
-        capture.resumeListening();
-        return;
-      }
-
-      capture.stopListening();
-      return;
-    }
-
-    if (capture.status === "idle") {
-      void capture.startListening();
-    }
   };
 
   const handleCloseSearch = () => {
@@ -179,21 +128,6 @@ export function NotesScreen() {
   const hasQuery = query.trim().length > 0;
   const noNotes = notes.length === 0;
   const noResults = !noNotes && filteredNotes.length === 0 && hasQuery;
-  const voiceLabel = capture.restartPaused
-    ? "Paused"
-    : capture.status === "preparing" ||
-        capture.status === "listening" ||
-        capture.status === "processing"
-      ? VOICE_STATUS_LABELS[capture.status]
-      : "";
-  const voiceHint =
-    capture.status === "preparing"
-      ? "Checking on-device speech and microphone access."
-      : capture.status === "processing"
-        ? "Finishing your transcript."
-        : capture.restartPaused
-          ? (capture.notice ?? "Tap the mic to resume, or cancel.")
-          : "Speak now. Tap the mic to stop.";
 
   return (
     <View className="flex-1 bg-background">
@@ -331,57 +265,20 @@ export function NotesScreen() {
         </View>
       </Screen>
 
-      {recordingActive ? (
-        <View
-          className="absolute left-5"
-          style={{ bottom: insets.bottom + 90, right: 96 }}
-        >
-          <Card variant="default" padding="sm" className="gap-1.5">
-            <View className="flex-row items-center justify-between gap-2">
-              <AppText
-                variant="label"
-                tone={
-                  capture.status === "listening" && !capture.restartPaused
-                    ? "primary"
-                    : "default"
-                }
-              >
-                {voiceLabel}
-              </AppText>
-              <Pressable
-                onPress={capture.cancel}
-                hitSlop={8}
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel="Cancel dictation"
-              >
-                <AppText
-                  variant="caption"
-                  tone="muted"
-                  className="font-lexend-medium"
-                >
-                  Cancel
-                </AppText>
-              </Pressable>
-            </View>
-            <AppText
-              variant="caption"
-              tone={capture.transcript ? "default" : "muted"}
-              numberOfLines={2}
-            >
-              {capture.transcript || voiceHint}
-            </AppText>
-          </Card>
-        </View>
-      ) : null}
-
       <CaptureFab
-        onRecord={handleRecordPress}
-        onType={handleTypePress}
+        onRecord={() => setRecordVisible(true)}
+        onType={openNewNote}
         recordAccessibilityLabel="Record a note"
         typeAccessibilityLabel="Write a note"
         fabAccessibilityLabel="Add or record a note"
         closeAccessibilityLabel="Close note options"
+      />
+
+      <RecordNoteSheet
+        visible={recordVisible}
+        onClose={() => setRecordVisible(false)}
+        onSave={handleSaveRecordedNote}
+        onTypeInstead={handleTypeInstead}
       />
 
       <NoteActionsSheet

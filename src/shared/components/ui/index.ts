@@ -1,3 +1,8 @@
+export {
+  AppBottomSheet,
+  type AppBottomSheetProps,
+  type AppBottomSheetRef,
+} from "./AppBottomSheet";
 export { AppText, type AppTextProps } from "./AppText";
 export { AppToast } from "./AppToast";
 export {
@@ -6,11 +11,8 @@ export {
   type ButtonSize,
   type ButtonVariant,
 } from "./Button";
+export { CaptureFab, type CaptureFabProps } from "./CaptureFab";
 export { Card, type CardProps } from "./Card";
-export {
-  CaptureFab,
-  type CaptureFabProps,
-} from "./CaptureFab";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { Chip, type ChipProps, type ChipSize } from "./Chip";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
@@ -19,6 +21,12 @@ export { HeaderBackdrop, type HeaderBackdropProps } from "./HeaderBackdrop";
 export { IconButton, type IconButtonProps } from "./IconButton";
 export { Screen, type ScreenEdge, type ScreenProps } from "./Screen";
 export { SectionLabel, type SectionLabelProps } from "./SectionLabel";
+export {
+  SheetBlurTarget,
+  useSheetBlurTarget,
+  type SheetBlurTargetProps,
+} from "./SheetBlurTarget";
+export { SheetTextField, type SheetTextFieldProps } from "./SheetTextField";
 export { TabBar } from "./TabBar";
 export { TaskRow, type TaskRowProps } from "./TaskRow";
 export { TextField, type TextFieldProps } from "./TextField";

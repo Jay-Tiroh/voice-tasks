@@ -8,6 +8,7 @@ import { AppState, Platform } from "react-native";
 
 import { aiConsentRepository } from "../data/ai-consent.repository";
 import {
+  AI_FALLBACK_NOTICES,
   extractTasksWithAiAsync,
   isOnlineAsync,
   type ExtractionFailureReason,
@@ -26,6 +27,7 @@ type VoiceCaptureState = {
   status: VoiceCaptureStatus;
   transcript: string;
   drafts: VoiceDraft[];
+  questions: string[];
   issue: VoiceCaptureIssue | null;
   notice: string | null;
   aiNotice: boolean;
@@ -38,6 +40,7 @@ const INITIAL_STATE: VoiceCaptureState = {
   status: "idle",
   transcript: "",
   drafts: [],
+  questions: [],
   issue: null,
   notice: null,
   aiNotice: false,
@@ -58,17 +61,6 @@ const GAVE_UP_NOTICE =
 
 const AI_TRANSCRIPT_NOTICE =
   "Transcripts are sent to Google Gemini for AI task extraction. Audio stays on this device.";
-
-const FALLBACK_NOTICES: Record<ExtractionFailureReason, string> = {
-  offline: "You're offline, so tasks were parsed on this device.",
-  timeout: "AI extraction took too long, so tasks were parsed on this device.",
-  "rate-limited":
-    "AI extraction is busy right now, so tasks were parsed on this device.",
-  invalid:
-    "AI couldn't read that reliably, so tasks were parsed on this device.",
-  unavailable:
-    "AI extraction isn't available, so tasks were parsed on this device.",
-};
 
 const NON_RETRYABLE_ERRORS = new Set<ExpoSpeechRecognitionErrorCode>([
   "not-allowed",
@@ -111,11 +103,13 @@ const supportsContinuousRecognition = (): boolean => {
 export type UseVoiceCaptureOptions = {
   transcribeOnly?: boolean;
   onTranscript?: (transcript: string) => void;
+  onFallback?: (reason: ExtractionFailureReason) => void;
 };
 
 export function useVoiceCapture(options: UseVoiceCaptureOptions = {}) {
   const transcribeOnly = options.transcribeOnly ?? false;
   const onTranscriptRef = useRef(options.onTranscript);
+  const onFallbackRef = useRef(options.onFallback);
   const [state, setState] = useState<VoiceCaptureState>(INITIAL_STATE);
   const stateRef = useRef<VoiceCaptureState>(INITIAL_STATE);
   const runRef = useRef(0);
@@ -140,7 +134,8 @@ export function useVoiceCapture(options: UseVoiceCaptureOptions = {}) {
 
   useEffect(() => {
     onTranscriptRef.current = options.onTranscript;
-  }, [options.onTranscript]);
+    onFallbackRef.current = options.onFallback;
+  }, [options.onFallback, options.onTranscript]);
 
   const updateState = useCallback(
     (updater: (previous: VoiceCaptureState) => VoiceCaptureState) => {
@@ -260,6 +255,7 @@ export function useVoiceCapture(options: UseVoiceCaptureOptions = {}) {
       status: "processing",
       transcript: displayed,
       drafts: [],
+      questions: [],
       issue: null,
       notice: null,
       restartPaused: false,
@@ -285,10 +281,12 @@ export function useVoiceCapture(options: UseVoiceCaptureOptions = {}) {
         status: "draft",
         transcript: displayed,
         drafts: parseTaskPhrases(displayed),
+        questions: [],
         issue: null,
-        notice: FALLBACK_NOTICES[reason],
+        notice: AI_FALLBACK_NOTICES[reason],
         restartPaused: false,
       }));
+      onFallbackRef.current?.(reason);
     };
 
     if (!(await isOnlineAsync())) {
@@ -324,6 +322,7 @@ export function useVoiceCapture(options: UseVoiceCaptureOptions = {}) {
       status: "draft",
       transcript: displayed,
       drafts: result.drafts,
+      questions: result.questions,
       issue: null,
       notice: null,
       restartPaused: false,
@@ -891,6 +890,7 @@ export function useVoiceCapture(options: UseVoiceCaptureOptions = {}) {
       status: "listening",
       transcript: "",
       drafts: [],
+      questions: [],
       issue: null,
       notice: null,
       aiNotice: false,

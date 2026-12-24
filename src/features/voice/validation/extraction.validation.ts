@@ -1,9 +1,11 @@
 import { z } from "zod";
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const LOCAL_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_TASKS = 40;
 const MAX_TITLE_CHARS = 160;
+const MAX_NOTE_CHARS = 12000;
+const MAX_QUESTIONS = 3;
+const MAX_QUESTION_CHARS = 300;
 
 const isValidCalendarDate = (value: string): boolean => {
   const match = ISO_DATE.exec(value);
@@ -24,16 +26,10 @@ const isValidCalendarDate = (value: string): boolean => {
   );
 };
 
-export const extractedTaskSchema = z
+export const organizedTaskSchema = z
   .object({
-    title: z
-      .string()
-      .trim()
-      .min(1)
-      .max(MAX_TITLE_CHARS),
+    title: z.string().trim().min(1).max(MAX_TITLE_CHARS),
     date: z.string().nullable(),
-    time: z.string().nullable(),
-    priority: z.enum(["low", "medium", "high"]).nullable(),
   })
   .superRefine((task, context) => {
     if (task.date !== null && !isValidCalendarDate(task.date)) {
@@ -43,24 +39,16 @@ export const extractedTaskSchema = z
         message: "Date must be a valid YYYY-MM-DD calendar date.",
       });
     }
-
-    if (task.time !== null && !LOCAL_TIME.test(task.time)) {
-      context.addIssue({
-        code: "custom",
-        path: ["time"],
-        message: "Time must be a valid 24-hour HH:mm value.",
-      });
-    }
-
-    if (task.time !== null && task.date === null) {
-      context.addIssue({
-        code: "custom",
-        path: ["time"],
-        message: "A time requires a date.",
-      });
-    }
   });
 
-export const extractedTasksSchema = z.array(extractedTaskSchema).max(MAX_TASKS);
+export const organizedNoteResponseSchema = z.object({
+  title: z.string().trim().min(1).max(MAX_TITLE_CHARS),
+  organizedNote: z.string().trim().max(MAX_NOTE_CHARS),
+  tasks: z.array(organizedTaskSchema).max(MAX_TASKS),
+  questions: z
+    .array(z.string().trim().min(1).max(MAX_QUESTION_CHARS))
+    .max(MAX_QUESTIONS),
+});
 
-export type ExtractedTask = z.infer<typeof extractedTaskSchema>;
+export type OrganizedTask = z.infer<typeof organizedTaskSchema>;
+export type OrganizedNoteResponse = z.infer<typeof organizedNoteResponseSchema>;

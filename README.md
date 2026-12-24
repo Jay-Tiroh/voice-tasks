@@ -58,11 +58,10 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
   next dev/EAS build. The dark splash background is now aligned to the dark
   theme; the remaining colors were intentionally preserved.
 - Revisit native splash dark-mode styling in a future dev build.
-- `expo-blur` is installed. Wire the sheet backdrop in the next dev build: wrap
-  the screen and tab bar in `BlurTargetView`, pass its ref to `BlurView` as
-  `blurTarget` from outside the target, use
-  `blurMethod="dimezisBlurViewSdk31Plus"` on Android, fade it with the sheet,
-  and tint it to the active theme.
+- `expo-blur` sheet backdrop is wired through `AppBottomSheet`: the app content
+  sits inside a `BlurTargetView`, and each sheet renders a `BlurView` backdrop
+  outside that target with `blurMethod="dimezisBlurViewSdk31Plus"` on Android
+  and a light dim.
 
 ### Local notification notes
 
