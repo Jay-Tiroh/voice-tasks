@@ -1,12 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  PanResponder,
-  Pressable,
-  Text,
-  View,
-  type LayoutChangeEvent,
-} from "react-native";
+import { Pressable, Text, View, type LayoutChangeEvent } from "react-native";
 import { EaseView } from "react-native-ease/uniwind";
+import { Gesture, GestureDetector, State } from "react-native-gesture-handler";
 import { tv } from "tailwind-variants";
 
 import { Button } from "@/shared/components/ui";
@@ -142,32 +137,29 @@ export function WeekStrip({
     return () => cancelAnimationFrame(frame);
   }, [phase]);
 
-  const panResponder = useMemo(
+  const swipeGesture = useMemo(
     () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_event, gesture) =>
-          Math.abs(gesture.dx) > 8 &&
-          Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.2,
-        onPanResponderGrant: () => {
+      Gesture.Pan()
+        .runOnJS(true)
+        .maxPointers(1)
+        .activeOffsetX([-8, 8])
+        .failOffsetY([-14, 14])
+        .onStart(() => {
           setPhase("dragging");
-        },
-        onPanResponderMove: (_event, gesture) => {
-          setDragX(gesture.dx);
-        },
-        onPanResponderRelease: (_event, gesture) => {
+        })
+        .onUpdate((event) => {
+          setDragX(event.translationX);
+        })
+        .onEnd((event) => {
           const width = stripWidth || 320;
           const threshold = Math.max(48, width * 0.22);
+          const dx = event.translationX;
+          const vx = event.velocityX;
           let weekOffset = 0;
 
-          if (
-            gesture.dx <= -threshold ||
-            (gesture.vx < -0.45 && gesture.dx < -12)
-          ) {
+          if (dx <= -threshold || (vx < -0.45 && dx < -12)) {
             weekOffset = 1;
-          } else if (
-            gesture.dx >= threshold ||
-            (gesture.vx > 0.45 && gesture.dx > 12)
-          ) {
+          } else if (dx >= threshold || (vx > 0.45 && dx > 12)) {
             weekOffset = -1;
           }
 
@@ -192,14 +184,16 @@ export function WeekStrip({
           setPendingWeekOffset(0);
           setPhase("settling");
           setDragX(0);
-        },
-        onPanResponderTerminate: () => {
+        })
+        .onFinalize((event, success) => {
+          if (success || event.state !== State.CANCELLED) {
+            return;
+          }
+
           setDragX(0);
           setPendingWeekOffset(0);
           setPhase("settling");
-        },
-        onPanResponderTerminationRequest: () => false,
-      }),
+        }),
     [reducedMotion, stripWidth],
   );
 
@@ -290,27 +284,25 @@ export function WeekStrip({
         ) : null}
       </View>
 
-      <View
-        className="overflow-hidden"
-        onLayout={handleLayout}
-        {...panResponder.panHandlers}
-      >
-        {stripWidth > 0 ? (
-          <EaseView
-            className="flex-row"
-            style={{ width: stripWidth * 3 }}
-            animate={{ translateX: -stripWidth + dragX }}
-            transition={transition}
-            onTransitionEnd={handleTransitionEnd}
-          >
-            {renderWeek(prevDays)}
-            {renderWeek(days)}
-            {renderWeek(nextDays)}
-          </EaseView>
-        ) : (
-          <View className={styles.days()}>{renderDayPills(days)}</View>
-        )}
-      </View>
+      <GestureDetector gesture={swipeGesture}>
+        <View className="overflow-hidden" onLayout={handleLayout}>
+          {stripWidth > 0 ? (
+            <EaseView
+              className="flex-row"
+              style={{ width: stripWidth * 3 }}
+              animate={{ translateX: -stripWidth + dragX }}
+              transition={transition}
+              onTransitionEnd={handleTransitionEnd}
+            >
+              {renderWeek(prevDays)}
+              {renderWeek(days)}
+              {renderWeek(nextDays)}
+            </EaseView>
+          ) : (
+            <View className={styles.days()}>{renderDayPills(days)}</View>
+          )}
+        </View>
+      </GestureDetector>
     </View>
   );
 }
