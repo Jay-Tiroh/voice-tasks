@@ -6,7 +6,10 @@ import {
   ensureNotificationCategoryAsync,
   ensureNotificationChannelAsync,
 } from "./channels";
-import { getReminderDataFromContent } from "./payload";
+import {
+  getDailyReminderDataFromContent,
+  getReminderDataFromContent,
+} from "./payload";
 import {
   dismissTaskNotificationAsync,
   snoozeTaskReminderAsync,
@@ -18,7 +21,10 @@ import {
 } from "./types";
 
 export type NotificationResponseOutcome =
-  { type: "open"; taskId: string } | { type: "handled" } | { type: "ignored" };
+  | { type: "open"; taskId: string }
+  | { type: "openToday" }
+  | { type: "handled" }
+  | { type: "ignored" };
 
 export type HandleNotificationResponseOptions = {
   allowOpenTask?: boolean;
@@ -60,6 +66,9 @@ export async function handleNotificationResponseAsync(
   const data = getReminderDataFromContent(
     response.notification.request.content,
   );
+  const dailyData = getDailyReminderDataFromContent(
+    response.notification.request.content,
+  );
   const { actionIdentifier } = response;
   const notificationIdentifier = response.notification.request.identifier;
 
@@ -84,6 +93,14 @@ export async function handleNotificationResponseAsync(
   }
 
   if (actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
+    if (dailyData) {
+      if (!options.allowOpenTask) {
+        return { type: "ignored" };
+      }
+
+      return { type: "openToday" };
+    }
+
     if (!options.allowOpenTask || !data?.taskId) {
       return { type: "ignored" };
     }

@@ -7,7 +7,9 @@ import {
   hasNotificationPermissionAsync,
   requestNotificationPermissionOnceAsync,
 } from "./permissions";
+import { enqueueOperation } from "./queue";
 import {
+  clearAllTaskNotificationRecords,
   clearTaskNotificationRecord,
   getSnoozeDurationMs,
   getTaskNotificationRecord,
@@ -28,22 +30,6 @@ import {
 export type SyncTaskReminderOptions = {
   requestPermission?: boolean;
 };
-
-let operationQueue: Promise<void> = Promise.resolve();
-
-function enqueueOperation<T>(operation: () => Promise<T>): Promise<T> {
-  const next = operationQueue.then(
-    () => operation(),
-    () => operation(),
-  );
-
-  operationQueue = next.then(
-    () => undefined,
-    () => undefined,
-  );
-
-  return next;
-}
 
 export function getFutureDueDate(task: ReminderTask): Date | null {
   if (!task.hasTime || task.done || !task.dueAt) {
@@ -302,6 +288,19 @@ export function snoozeTaskReminderAsync(
         error,
       );
     }
+  });
+}
+
+export function cancelAllRemindersAsync(): Promise<void> {
+  return enqueueOperation(async () => {
+    try {
+      await Notifications.cancelAllScheduledNotificationsAsync();
+      await Notifications.dismissAllNotificationsAsync();
+    } catch (error) {
+      console.warn("[notifications] Failed to cancel all reminders.", error);
+    }
+
+    clearAllTaskNotificationRecords();
   });
 }
 

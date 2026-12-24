@@ -62,11 +62,9 @@ export async function hasNotificationPermissionAsync(): Promise<boolean> {
   return snapshot.state === "granted";
 }
 
-/**
- * Requests notification permission at most once. After a denial it never
- * prompts again; the Settings screen explains how to enable access later.
- */
-export function requestNotificationPermissionOnceAsync(): Promise<boolean> {
+function requestNotificationPermissionInternal(
+  respectPreviousPrompt: boolean,
+): Promise<boolean> {
   if (permissionRequestPromise) {
     return permissionRequestPromise;
   }
@@ -82,7 +80,7 @@ export function requestNotificationPermissionOnceAsync(): Promise<boolean> {
       if (
         snapshot.state !== "undetermined" ||
         !snapshot.canAskAgain ||
-        hasRequestedNotificationPermission()
+        (respectPreviousPrompt && hasRequestedNotificationPermission())
       ) {
         return false;
       }
@@ -109,6 +107,22 @@ export function requestNotificationPermissionOnceAsync(): Promise<boolean> {
   });
 
   return permissionRequestPromise;
+}
+
+/**
+ * Requests notification permission at most once. After a denial it never
+ * prompts again; the Settings screen explains how to enable access later.
+ */
+export function requestNotificationPermissionOnceAsync(): Promise<boolean> {
+  return requestNotificationPermissionInternal(true);
+}
+
+/**
+ * Requests notification permission when the user explicitly asks for it from
+ * Settings, even if the automatic first-run prompt already ran.
+ */
+export function requestNotificationPermissionAsync(): Promise<boolean> {
+  return requestNotificationPermissionInternal(false);
 }
 
 export async function getExactAlarmPermissionStateAsync(): Promise<ExactAlarmPermissionState | null> {

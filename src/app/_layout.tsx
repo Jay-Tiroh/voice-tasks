@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { AppProviders } from "@/core/providers/AppProviders";
 import { restoreThemePreference } from "@/core/theme";
 import { useOnboardingStore } from "@/features/onboarding";
+import { useDailyReminderSync } from "@/features/reminders";
 import { reconcileTaskRemindersOnStartupAsync } from "@/features/tasks";
 import {
   initializeNotifications,
@@ -19,6 +20,7 @@ export default function RootLayout() {
   const hasOnboarded = useOnboardingStore((state) => state.hasOnboarded);
 
   useNotificationNavigation();
+  useDailyReminderSync();
 
   useEffect(() => {
     restoreThemePreference();
@@ -34,7 +36,6 @@ export default function RootLayout() {
           <Stack.Screen name="note/new" />
           <Stack.Screen name="note/[id]" />
           <Stack.Screen name="habits" />
-          <Stack.Screen name="gallery" />
         </Stack.Protected>
         <Stack.Protected guard={!hasOnboarded} redirectTo="(tabs)">
           <Stack.Screen name="onboarding" />

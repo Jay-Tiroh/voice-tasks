@@ -40,6 +40,8 @@ export function useNotificationNavigation(): void {
             pathname: "/task/[id]",
             params: { id: outcome.taskId },
           });
+        } else if (outcome.type === "openToday") {
+          router.navigate("/");
         }
       } catch (error) {
         console.warn(

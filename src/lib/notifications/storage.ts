@@ -1,13 +1,17 @@
 import { mmkv } from "@/core/storage/mmkv";
 
 import {
+  DEFAULT_REMINDER_SETTINGS,
   DEFAULT_SNOOZE_DURATION_MS,
+  type ReminderSettings,
+  type ReminderTime,
   type TaskNotificationRecord,
 } from "./types";
 
 const TASK_MAP_STORAGE_KEY = "notifications.task-map.v1";
 const SNOOZE_DURATION_STORAGE_KEY = "notifications.snooze-duration-ms";
 const PERMISSION_PROMPTED_STORAGE_KEY = "notifications.permission-prompted";
+const REMINDER_SETTINGS_STORAGE_KEY = "notifications.reminder-settings.v1";
 
 type NotificationTaskMap = Record<string, TaskNotificationRecord>;
 
@@ -126,9 +130,11 @@ export function clearTaskNotificationRecord(taskId: string) {
   writeTaskMap(map);
 }
 
-export function replaceTaskNotificationRecords(
-  records: NotificationTaskMap,
-) {
+export function clearAllTaskNotificationRecords() {
+  mmkv.remove(TASK_MAP_STORAGE_KEY);
+}
+
+export function replaceTaskNotificationRecords(records: NotificationTaskMap) {
   writeTaskMap(records);
 }
 
@@ -156,4 +162,90 @@ export function hasRequestedNotificationPermission(): boolean {
 
 export function markNotificationPermissionRequested() {
   mmkv.set(PERMISSION_PROMPTED_STORAGE_KEY, true);
+}
+
+const isReminderTime = (value: unknown): value is ReminderTime => {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  const { hour, minute } = value;
+
+  return (
+    typeof hour === "number" &&
+    Number.isInteger(hour) &&
+    hour >= 0 &&
+    hour <= 23 &&
+    typeof minute === "number" &&
+    Number.isInteger(minute) &&
+    minute >= 0 &&
+    minute <= 59
+  );
+};
+
+const cloneTime = (time: ReminderTime): ReminderTime => ({
+  hour: time.hour,
+  minute: time.minute,
+});
+
+export const cloneDefaultReminderSettings = (): ReminderSettings => ({
+  floorEnabled: DEFAULT_REMINDER_SETTINGS.floorEnabled,
+  floorTimes: [
+    cloneTime(DEFAULT_REMINDER_SETTINGS.floorTimes[0]),
+    cloneTime(DEFAULT_REMINDER_SETTINGS.floorTimes[1]),
+    cloneTime(DEFAULT_REMINDER_SETTINGS.floorTimes[2]),
+  ],
+  tasksEnabled: DEFAULT_REMINDER_SETTINGS.tasksEnabled,
+  tasksTime: cloneTime(DEFAULT_REMINDER_SETTINGS.tasksTime),
+});
+
+export function getReminderSettings(): ReminderSettings {
+  const raw = mmkv.getString(REMINDER_SETTINGS_STORAGE_KEY);
+
+  if (!raw) {
+    return cloneDefaultReminderSettings();
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+
+    if (!isRecord(parsed)) {
+      return cloneDefaultReminderSettings();
+    }
+
+    const defaults = cloneDefaultReminderSettings();
+    const rawFloorTimes = parsed.floorTimes;
+    const floorTimes = Array.isArray(rawFloorTimes)
+      ? defaults.floorTimes.map((defaultTime, index) => {
+          const value: unknown = rawFloorTimes[index];
+
+          return isReminderTime(value) ? cloneTime(value) : defaultTime;
+        })
+      : defaults.floorTimes;
+
+    return {
+      floorEnabled:
+        typeof parsed.floorEnabled === "boolean"
+          ? parsed.floorEnabled
+          : defaults.floorEnabled,
+      floorTimes: [floorTimes[0], floorTimes[1], floorTimes[2]],
+      tasksEnabled:
+        typeof parsed.tasksEnabled === "boolean"
+          ? parsed.tasksEnabled
+          : defaults.tasksEnabled,
+      tasksTime: isReminderTime(parsed.tasksTime)
+        ? cloneTime(parsed.tasksTime)
+        : defaults.tasksTime,
+    };
+  } catch {
+    return cloneDefaultReminderSettings();
+  }
+}
+
+export function setReminderSettings(settings: ReminderSettings) {
+  mmkv.set(REMINDER_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+}
+
+export function resetReminderSettings() {
+  mmkv.remove(REMINDER_SETTINGS_STORAGE_KEY);
 }
