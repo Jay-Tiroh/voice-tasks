@@ -1,5 +1,6 @@
 import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { Tabs } from "expo-router/js-tabs";
+import type { MaterialTopTabBarProps } from "expo-router/js-top-tabs";
+import { TopTabs } from "expo-router/js-top-tabs";
 import type { ColorValue } from "react-native";
 
 import {
@@ -12,8 +13,10 @@ import { TabBar } from "@/shared/components/ui";
 type TabIconProps = {
   focused: boolean;
   color: ColorValue;
-  size: number;
+  size?: number;
 };
+
+const DEFAULT_ICON_SIZE = 20;
 
 const getIconColor = (color: ColorValue) =>
   typeof color === "string" ? color : "#000000";
@@ -26,7 +29,7 @@ function TodayTabIcon({ focused, color, size }: TabIconProps) {
     <CalendarMarkIcon
       variant={getIconVariant(focused)}
       color={getIconColor(color)}
-      size={size}
+      size={size ?? DEFAULT_ICON_SIZE}
     />
   );
 }
@@ -36,7 +39,7 @@ function NotesTabIcon({ focused, color, size }: TabIconProps) {
     <NotesIcon
       variant={getIconVariant(focused)}
       color={getIconColor(color)}
-      size={size}
+      size={size ?? DEFAULT_ICON_SIZE}
     />
   );
 }
@@ -46,31 +49,37 @@ function SettingsTabIcon({ focused, color, size }: TabIconProps) {
     <SettingsIcon
       variant={getIconVariant(focused)}
       color={getIconColor(color)}
-      size={size}
+      size={size ?? DEFAULT_ICON_SIZE}
     />
   );
 }
 
-const renderTabBar = (props: BottomTabBarProps) => <TabBar {...props} />;
+const renderTabBar = (props: MaterialTopTabBarProps) => (
+  <TabBar {...(props as unknown as BottomTabBarProps)} />
+);
 
 export default function TabsLayout() {
   return (
-    <Tabs tabBar={renderTabBar} screenOptions={{ headerShown: false }}>
-      <Tabs.Screen
+    <TopTabs
+      tabBar={renderTabBar}
+      tabBarPosition="bottom"
+      screenOptions={{ swipeEnabled: true, animationEnabled: true }}
+    >
+      <TopTabs.Screen
         name="index"
         options={{
           title: "Today",
           tabBarIcon: TodayTabIcon,
         }}
       />
-      <Tabs.Screen
+      <TopTabs.Screen
         name="notes"
         options={{ title: "Notes", tabBarIcon: NotesTabIcon }}
       />
-      <Tabs.Screen
+      <TopTabs.Screen
         name="settings"
         options={{ title: "Settings", tabBarIcon: SettingsTabIcon }}
       />
-    </Tabs>
+    </TopTabs>
   );
 }
