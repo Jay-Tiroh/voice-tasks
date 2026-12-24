@@ -4,7 +4,7 @@ import {
   BottomSheetView,
   type BottomSheetBackdropProps,
 } from "@gorhom/bottom-sheet";
-import { BlurView } from "expo-blur";
+import { BlurView, type BlurTint } from "expo-blur";
 import {
   forwardRef,
   useCallback,
@@ -14,6 +14,7 @@ import {
   useState,
   type ComponentRef,
   type ReactNode,
+  type RefObject,
 } from "react";
 import {
   BackHandler,
@@ -22,6 +23,11 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable, useUniwind } from "uniwind";
 
@@ -44,173 +50,220 @@ export type AppBottomSheetProps = {
 };
 
 const KEYBOARD_GAP = 12;
+const BLUR_INTENSITY = 50;
+const BACKDROP_DIM_OPACITY = 0.16;
 
-export const AppBottomSheet = forwardRef<AppBottomSheetRef, AppBottomSheetProps>(
-  function AppBottomSheet(
-    {
-      visible,
-      onClose,
-      children,
-      maxDynamicContentSize,
-      enablePanDownToClose = true,
-      enableContentPanningGesture = true,
-      enableHandlePanningGesture = true,
-      onChange,
-    },
+type SheetBackdropProps = BottomSheetBackdropProps & {
+  blurTarget: RefObject<ComponentRef<typeof View> | null> | null;
+  tint: BlurTint;
+};
+
+/**
+ * Renders the blur outside of `BottomSheetBackdrop` so the backdrop's dim
+ * opacity does not also attenuate the blur. The blur fades with the sheet
+ * through `animatedIndex`.
+ */
+function SheetBlurBackdrop({
+  blurTarget,
+  tint,
+  ...backdropProps
+}: SheetBackdropProps) {
+  const blurStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      backdropProps.animatedIndex.value,
+      [-1, 0],
+      [0, 1],
+      Extrapolation.CLAMP,
+    ),
+  }));
+
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Animated.View
+        style={[StyleSheet.absoluteFill, blurStyle]}
+        pointerEvents="none"
+      >
+        <BlurView
+          blurTarget={blurTarget ?? undefined}
+          // Android 11 and below have no RenderNode blur. `dimezisBlurView`
+          // enables the Dimezis blur view there; SDK 31+ uses the same
+          // render-node path as `dimezisBlurViewSdk31Plus`.
+          blurMethod={Platform.OS === "android" ? "dimezisBlurView" : undefined}
+          intensity={BLUR_INTENSITY}
+          tint={tint}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+      </Animated.View>
+      <BottomSheetBackdrop
+        {...backdropProps}
+        appearsOnIndex={0}
+        disappearsOnIndex={-1}
+        opacity={BACKDROP_DIM_OPACITY}
+        pressBehavior="close"
+      />
+    </View>
+  );
+}
+
+export const AppBottomSheet = forwardRef<
+  AppBottomSheetRef,
+  AppBottomSheetProps
+>(function AppBottomSheet(
+  {
+    visible,
+    onClose,
+    children,
+    maxDynamicContentSize,
+    enablePanDownToClose = true,
+    enableContentPanningGesture = true,
+    enableHandlePanningGesture = true,
+    onChange,
+  },
+  ref,
+) {
+  const sheetRef = useRef<ComponentRef<typeof BottomSheetModal>>(null);
+  const contentRef = useRef<ComponentRef<typeof View>>(null);
+  const presentedRef = useRef(false);
+  const [keyboardOverlap, setKeyboardOverlap] = useState(0);
+  const insets = useSafeAreaInsets();
+  const { theme } = useUniwind();
+  const blurTarget = useSheetBlurTarget();
+  const [background, border] = useCSSVariable([
+    "--color-background",
+    "--color-border",
+  ]) as [string, string];
+
+  useImperativeHandle(
     ref,
-  ) {
-    const sheetRef = useRef<ComponentRef<typeof BottomSheetModal>>(null);
-    const contentRef = useRef<ComponentRef<typeof View>>(null);
-    const presentedRef = useRef(false);
-    const [keyboardOverlap, setKeyboardOverlap] = useState(0);
-    const insets = useSafeAreaInsets();
-    const { theme } = useUniwind();
-    const blurTarget = useSheetBlurTarget();
-    const [background, border] = useCSSVariable([
-      "--color-background",
-      "--color-border",
-    ]) as [string, string];
+    () => ({
+      present: () => sheetRef.current?.present(),
+      dismiss: () => sheetRef.current?.dismiss(),
+    }),
+    [],
+  );
 
-    useImperativeHandle(
-      ref,
-      () => ({
-        present: () => sheetRef.current?.present(),
-        dismiss: () => sheetRef.current?.dismiss(),
-      }),
-      [],
-    );
+  useEffect(() => {
+    if (visible) {
+      Keyboard.dismiss();
 
-    useEffect(() => {
-      if (visible) {
-        Keyboard.dismiss();
-
-        const frame = requestAnimationFrame(() => {
-          presentedRef.current = true;
-          sheetRef.current?.present();
-        });
-
-        return () => cancelAnimationFrame(frame);
-      }
-
-      if (presentedRef.current) {
-        presentedRef.current = false;
-        sheetRef.current?.dismiss();
-      }
-    }, [visible]);
-
-    useEffect(() => {
-      if (!visible) {
-        setKeyboardOverlap(0);
-        return;
-      }
-
-      const subscription = BackHandler.addEventListener(
-        "hardwareBackPress",
-        () => {
-          sheetRef.current?.dismiss();
-          return true;
-        },
-      );
-
-      return () => subscription.remove();
-    }, [visible]);
-
-    useEffect(() => {
-      if (!visible || Platform.OS !== "android") {
-        setKeyboardOverlap(0);
-        return;
-      }
-
-      const measureOverlap = (keyboardTop: number) => {
-        const node = contentRef.current;
-
-        if (!node) {
-          return;
-        }
-
-        node.measureInWindow((_x, y, _width, height) => {
-          const overlap = Math.max(0, y + height - keyboardTop);
-
-          setKeyboardOverlap(overlap > 0 ? overlap + KEYBOARD_GAP : 0);
-        });
-      };
-
-      const showSubscription = Keyboard.addListener(
-        "keyboardDidShow",
-        (event) => {
-          const keyboardTop = event.endCoordinates.screenY;
-
-          requestAnimationFrame(() => measureOverlap(keyboardTop));
-        },
-      );
-      const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
-        setKeyboardOverlap(0);
+      const frame = requestAnimationFrame(() => {
+        presentedRef.current = true;
+        sheetRef.current?.present();
       });
 
-      return () => {
-        showSubscription.remove();
-        hideSubscription.remove();
-      };
-    }, [visible]);
+      return () => cancelAnimationFrame(frame);
+    }
 
-    const handleDismiss = useCallback(() => {
+    if (presentedRef.current) {
       presentedRef.current = false;
-      onClose();
-    }, [onClose]);
+      sheetRef.current?.dismiss();
+    }
+  }, [visible]);
 
-    const renderBackdrop = useCallback(
-      (props: BottomSheetBackdropProps) => (
-        <BottomSheetBackdrop
-          {...props}
-          appearsOnIndex={0}
-          disappearsOnIndex={-1}
-          opacity={0.16}
-          pressBehavior="close"
+  useEffect(() => {
+    if (!visible) {
+      const frame = requestAnimationFrame(() => setKeyboardOverlap(0));
+
+      return () => cancelAnimationFrame(frame);
+    }
+
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        sheetRef.current?.dismiss();
+        return true;
+      },
+    );
+
+    return () => subscription.remove();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== "android") {
+      const frame = requestAnimationFrame(() => setKeyboardOverlap(0));
+
+      return () => cancelAnimationFrame(frame);
+    }
+
+    const measureOverlap = (keyboardTop: number) => {
+      const node = contentRef.current;
+
+      if (!node) {
+        return;
+      }
+
+      node.measureInWindow((_x, y, _width, height) => {
+        const overlap = Math.max(0, y + height - keyboardTop);
+
+        setKeyboardOverlap(overlap > 0 ? overlap + KEYBOARD_GAP : 0);
+      });
+    };
+
+    const showSubscription = Keyboard.addListener(
+      "keyboardDidShow",
+      (event) => {
+        const keyboardTop = event.endCoordinates.screenY;
+
+        requestAnimationFrame(() => measureOverlap(keyboardTop));
+      },
+    );
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
+      setKeyboardOverlap(0);
+    });
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, [visible]);
+
+  const handleDismiss = useCallback(() => {
+    presentedRef.current = false;
+    onClose();
+  }, [onClose]);
+
+  const renderBackdrop = useCallback(
+    (props: BottomSheetBackdropProps) => (
+      <SheetBlurBackdrop
+        {...props}
+        blurTarget={blurTarget}
+        tint={theme === "dark" ? "dark" : "light"}
+      />
+    ),
+    [blurTarget, theme],
+  );
+
+  return (
+    <BottomSheetModal
+      ref={sheetRef}
+      enableDynamicSizing
+      maxDynamicContentSize={maxDynamicContentSize}
+      enablePanDownToClose={enablePanDownToClose}
+      enableContentPanningGesture={enableContentPanningGesture}
+      enableHandlePanningGesture={enableHandlePanningGesture}
+      keyboardBehavior="interactive"
+      keyboardBlurBehavior="restore"
+      android_keyboardInputMode="adjustResize"
+      backdropComponent={renderBackdrop}
+      onDismiss={handleDismiss}
+      onChange={onChange}
+      backgroundStyle={{
+        backgroundColor: background,
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+      }}
+      handleIndicatorStyle={{ backgroundColor: border }}
+    >
+      <BottomSheetView>
+        <View
+          style={{
+            paddingBottom: insets.bottom + 20 + keyboardOverlap,
+          }}
         >
-          <BlurView
-            blurTarget={blurTarget ?? undefined}
-            blurMethod="dimezisBlurViewSdk31Plus"
-            intensity={25}
-            tint={theme === "dark" ? "dark" : "light"}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
-        </BottomSheetBackdrop>
-      ),
-      [blurTarget, theme],
-    );
-
-    return (
-      <BottomSheetModal
-        ref={sheetRef}
-        enableDynamicSizing
-        maxDynamicContentSize={maxDynamicContentSize}
-        enablePanDownToClose={enablePanDownToClose}
-        enableContentPanningGesture={enableContentPanningGesture}
-        enableHandlePanningGesture={enableHandlePanningGesture}
-        keyboardBehavior="interactive"
-        keyboardBlurBehavior="restore"
-        android_keyboardInputMode="adjustResize"
-        backdropComponent={renderBackdrop}
-        onDismiss={handleDismiss}
-        onChange={onChange}
-        backgroundStyle={{
-          backgroundColor: background,
-          borderTopLeftRadius: 28,
-          borderTopRightRadius: 28,
-        }}
-        handleIndicatorStyle={{ backgroundColor: border }}
-      >
-        <BottomSheetView>
-          <View
-            style={{
-              paddingBottom: insets.bottom + 20 + keyboardOverlap,
-            }}
-          >
-            <View ref={contentRef}>{children}</View>
-          </View>
-        </BottomSheetView>
-      </BottomSheetModal>
-    );
-  },
-);
+          <View ref={contentRef}>{children}</View>
+        </View>
+      </BottomSheetView>
+    </BottomSheetModal>
+  );
+});
