@@ -60,14 +60,25 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
 - Revisit native splash dark-mode styling in a future dev build.
 - `expo-blur` sheet backdrop is wired through `AppBottomSheet`: the app content
   sits inside a `BlurTargetView`, and each sheet renders a `BlurView` backdrop
-  outside that target with `blurMethod="dimezisBlurViewSdk31Plus"` on Android
-  and a light dim.
+  outside that target with `blurMethod="dimezisBlurView"` on Android. The blur
+  is a sibling of the backdrop dim so the dim's opacity does not attenuate the
+  blur. Performance of `dimezisBlurView` on Android 11 and below still needs
+  checking on a physical device.
 
 ### Local notification notes
 
 - All reminders are scheduled locally on the device. No push notification
   server is required, and `google-services.json` is not required for
   local-only notifications.
+- Daily reminders are scheduled 7 days ahead: up to three floor check-ins a day
+  (default 9:00, 14:00, 20:00) and one end-of-day task reminder (default
+  18:00). Today's messages reflect floor progress and the first undone task;
+  future days use neutral wording. Today's remaining reminders are removed
+  once the floor or today's tasks are complete, and the schedule reschedules
+  when tasks, floor habits, or reminder settings change.
+- Reminder settings live in Settings: toggles and times for floor and task
+  reminders, notification permission status, theme, floor management, AI
+  processing notice, clear all data, and app version.
 - The Android channel is named `Task reminders` and uses default importance
   with sound and vibration where supported. A notification has Snooze and
   Dismiss actions; Snooze defaults to 5 minutes and can be changed with

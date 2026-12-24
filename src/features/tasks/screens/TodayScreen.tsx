@@ -1,9 +1,7 @@
 import { router } from "expo-router";
-import { MagnifyingGlass } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useCSSVariable } from "uniwind";
 
 import { FloorCard } from "@/features/habits";
 import { RecordTaskModal, type VoiceDraft } from "@/features/voice";
@@ -11,7 +9,6 @@ import {
   AppText,
   CaptureFab,
   HeaderBackdrop,
-  IconButton,
   Screen,
   SectionLabel,
   ThemeSwitcher,
@@ -123,7 +120,6 @@ export function TodayScreen() {
   }, [refreshNow]);
   const [addSheetVisible, setAddSheetVisible] = useState(false);
   const [recordModalVisible, setRecordModalVisible] = useState(false);
-  const [foreground] = useCSSVariable(["--color-foreground"]) as [string];
 
   const today = useMemo(() => startOfDay(now), [now]);
   const selectedIsToday = isSameDay(selectedDate, today);
@@ -158,7 +154,6 @@ export function TodayScreen() {
   const emptyMessage = selectedIsToday
     ? "Nothing for today. Tap + to add one."
     : `Nothing for ${selectedDayLabel}. Hold the mic and say it.`;
-  const handleSearchPress = () => undefined;
 
   const handleAddTask = (draft: TaskDraft) => {
     addTask(draft);
@@ -191,19 +186,6 @@ export function TodayScreen() {
                 {summary}
               </AppText>
               <View className="flex-row items-center gap-1">
-                <IconButton
-                  variant="ghost"
-                  size="touch"
-                  accessibilityLabel="Search tasks"
-                  onPress={handleSearchPress}
-                  icon={
-                    <MagnifyingGlass
-                      size={20}
-                      color={foreground}
-                      weight="bold"
-                    />
-                  }
-                />
                 <ThemeSwitcher variant="compact" />
               </View>
             </View>

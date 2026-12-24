@@ -1,4 +1,4 @@
-export { HomeScreen } from "./screens/HomeScreen";
+export { TimeWheelSheet } from "./components/TimeWheelSheet";
 export { TaskDetailScreen } from "./screens/TaskDetailScreen";
 export { TodayScreen } from "./screens/TodayScreen";
 export { useTasksStore } from "./store/tasks.store";

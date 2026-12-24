@@ -200,6 +200,7 @@ export type TasksRepository = {
   create: (task: Task) => void;
   update: (id: string, changes: TaskChanges) => Task | undefined;
   remove: (id: string) => boolean;
+  clear: () => void;
 };
 
 export const tasksRepository: TasksRepository = {
@@ -247,5 +248,9 @@ export const tasksRepository: TasksRepository = {
     writeTasks(next);
 
     return true;
+  },
+  clear: () => {
+    mmkv.remove(STORAGE_KEY);
+    mmkv.remove(CORRUPT_BACKUP_KEY);
   },
 };

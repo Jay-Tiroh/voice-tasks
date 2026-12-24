@@ -154,6 +154,7 @@ export type NotesRepository = {
   create: (note: Note) => void;
   update: (id: string, changes: NoteChanges) => Note | undefined;
   remove: (id: string) => boolean;
+  clear: () => void;
 };
 
 export const notesRepository: NotesRepository = {
@@ -197,5 +198,9 @@ export const notesRepository: NotesRepository = {
     writeNotes(next);
 
     return true;
+  },
+  clear: () => {
+    mmkv.remove(STORAGE_KEY);
+    mmkv.remove(CORRUPT_BACKUP_KEY);
   },
 };

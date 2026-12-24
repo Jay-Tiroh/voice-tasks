@@ -25,6 +25,7 @@ type HabitsState = HabitsData & {
   updateHabit: (id: string, title: string) => void;
   removeHabit: (id: string, today: string) => void;
   toggle: (id: string, today: string) => void;
+  clearHabits: () => void;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -307,6 +308,15 @@ export const useHabitsStore = create<HabitsState>()(
             },
           },
         });
+      },
+      clearHabits: () => {
+        try {
+          mmkv.remove(CORRUPT_BACKUP_KEY);
+        } catch {
+          // Ignore storage failures; the persisted state still resets.
+        }
+
+        set({ startDate: null, habits: [], logs: {} });
       },
     }),
     {

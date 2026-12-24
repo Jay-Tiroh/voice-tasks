@@ -9,6 +9,7 @@ type NotesState = {
   updateNote: (id: string, changes: NoteChanges) => Note | undefined;
   setNotePinned: (id: string, pinned: boolean) => Note | undefined;
   deleteNote: (id: string) => void;
+  clearNotes: () => void;
 };
 
 const createNoteId = (existingIds: ReadonlySet<string>) => {
@@ -69,5 +70,9 @@ export const useNotesStore = create<NotesState>((set) => ({
     if (notesRepository.remove(id)) {
       set({ notes: notesRepository.list() });
     }
+  },
+  clearNotes: () => {
+    notesRepository.clear();
+    set({ notes: [] });
   },
 }));

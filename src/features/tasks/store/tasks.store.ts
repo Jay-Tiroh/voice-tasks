@@ -19,6 +19,7 @@ type TasksState = {
   updateTask: (id: string, changes: TaskChanges) => Task | undefined;
   deleteTask: (id: string) => void;
   toggleTask: (id: string) => void;
+  clearTasks: () => void;
 };
 
 const hasFutureReminder = (task: Task) => getFutureDueDate(task) !== null;
@@ -111,5 +112,9 @@ export const useTasksStore = create<TasksState>((set) => ({
     } else {
       void cancelTaskReminderAsync(updated.id);
     }
+  },
+  clearTasks: () => {
+    tasksRepository.clear();
+    set({ tasks: [] });
   },
 }));
