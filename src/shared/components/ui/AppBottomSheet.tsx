@@ -4,7 +4,7 @@ import {
   BottomSheetView,
   type BottomSheetBackdropProps,
 } from "@gorhom/bottom-sheet";
-import { BlurView, type BlurTint } from "expo-blur";
+import type { BlurTint } from "expo-blur";
 import {
   forwardRef,
   useCallback,
@@ -31,6 +31,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable, useUniwind } from "uniwind";
 
+import { getBlurModule } from "./blur-support";
 import { useSheetBlurTarget } from "./SheetBlurTarget";
 
 export type AppBottomSheetRef = {
@@ -76,25 +77,31 @@ function SheetBlurBackdrop({
       Extrapolation.CLAMP,
     ),
   }));
+  const blurModule = getBlurModule();
+  const BlurView = blurModule?.BlurView ?? null;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Animated.View
-        style={[StyleSheet.absoluteFill, blurStyle]}
-        pointerEvents="none"
-      >
-        <BlurView
-          blurTarget={blurTarget ?? undefined}
-          // Android 11 and below have no RenderNode blur. `dimezisBlurView`
-          // enables the Dimezis blur view there; SDK 31+ uses the same
-          // render-node path as `dimezisBlurViewSdk31Plus`.
-          blurMethod={Platform.OS === "android" ? "dimezisBlurView" : undefined}
-          intensity={BLUR_INTENSITY}
-          tint={tint}
-          style={StyleSheet.absoluteFill}
+      {BlurView ? (
+        <Animated.View
+          style={[StyleSheet.absoluteFill, blurStyle]}
           pointerEvents="none"
-        />
-      </Animated.View>
+        >
+          <BlurView
+            blurTarget={blurTarget ?? undefined}
+            // Android 11 and below have no RenderNode blur. `dimezisBlurView`
+            // enables the Dimezis blur view there; SDK 31+ uses the same
+            // render-node path as `dimezisBlurViewSdk31Plus`.
+            blurMethod={
+              Platform.OS === "android" ? "dimezisBlurView" : undefined
+            }
+            intensity={BLUR_INTENSITY}
+            tint={tint}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+        </Animated.View>
+      ) : null}
       <BottomSheetBackdrop
         {...backdropProps}
         appearsOnIndex={0}
