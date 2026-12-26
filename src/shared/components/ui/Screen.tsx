@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import {
-    ScrollView,
-    View,
-    type StyleProp,
-    type ViewProps,
-    type ViewStyle,
+  ScrollView,
+  View,
+  type StyleProp,
+  type ViewProps,
+  type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tv } from "tailwind-variants";
@@ -20,10 +20,14 @@ const screenStyles = tv({
 
 const DEFAULT_EDGES: ScreenEdge[] = ["top", "right", "bottom", "left"];
 
-export type ScreenProps = Omit<ViewProps, "children" | "className" | "style"> & {
+export type ScreenProps = Omit<
+  ViewProps,
+  "children" | "className" | "style"
+> & {
   children: ReactNode;
   className?: string;
   contentContainerClassName?: string;
+  contentContainerStyle?: StyleProp<ViewStyle>;
   edges?: ScreenEdge[];
   scroll?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -33,6 +37,7 @@ export function Screen({
   children,
   className,
   contentContainerClassName,
+  contentContainerStyle,
   edges = DEFAULT_EDGES,
   scroll = false,
   style,
@@ -59,6 +64,7 @@ export function Screen({
           contentContainerClassName={styles.content({
             className: contentContainerClassName,
           })}
+          contentContainerStyle={contentContainerStyle}
           keyboardShouldPersistTaps="handled"
         >
           {children}

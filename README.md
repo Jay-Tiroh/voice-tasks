@@ -101,25 +101,14 @@ Semantic color tokens live in `src/global.css` as `--color-*` variables with
 matching `@variant light` and `@variant dark` blocks. Use them through classes
 such as `bg-background`, `text-foreground-muted`, or `border-border`.
 
-The theme preference (`system`, `light`, or `dark`) is stored in MMKV by a
-Zustand store in `src/core/theme/`. Use `useThemePreference()` to read or change
-it; the saved preference is restored before the first screen renders.
-
-### Adding another palette
-
-1. Add a `@variant <name> { ... }` block inside `@layer theme` in
-   `src/global.css` that defines every token from `light`/`dark`.
-2. Register the name in `extraThemes` in `metro.config.js` (exclude `light` and
-   `dark`, which are built in):
-
-   ```js
-   module.exports = withUniwindConfig(config, {
-     cssEntryFile: "./src/global.css",
-     extraThemes: ["<name>"],
-   });
-   ```
-
-3. Restart Metro, then apply it with `Uniwind.setTheme("<name>")`.
+The light/dark preference (`system`, `light`, or `dark`) and the colour theme
+(`teal`, `ocean`, `violet`, `rose`, `amber`, `forest`, `coral`, `slate`) are
+stored in MMKV by a Zustand store in `src/core/theme/`. Use
+`useThemePreference()` and `useColorTheme()` to read or change them; the saved
+values are applied before the first screen renders. Colour themes only update
+the primary and accent tokens (plus their derived soft, pressed, and foreground
+shades) for both light and dark modes via `Uniwind.updateCSSVariables`. Palettes
+live in `src/core/theme/theme.palettes.ts`.
 
 ## Get started
 

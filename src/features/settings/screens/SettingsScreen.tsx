@@ -1,8 +1,8 @@
 import Constants from "expo-constants";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Platform, Pressable, Switch, View } from "react-native";
-import { useCSSVariable } from "uniwind";
+import { Platform, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useHabitsStore } from "@/features/habits";
 import {
@@ -16,22 +16,19 @@ import {
   requestExactAlarmPermissionAsync,
   requestNotificationPermissionAsync,
   type NotificationSettingsStatus,
-  type ReminderTime,
 } from "@/lib/notifications";
-import {
-  AppText,
-  Button,
-  Card,
-  Screen,
-  SectionLabel,
-  ThemeSwitcher,
-} from "@/shared/components/ui";
+import { AppText, Screen, ThemeSwitcher } from "@/shared/components/ui";
 import { showErrorToast, showSuccessToast } from "@/shared/utils/toast";
 
 import { ClearDataDialog } from "../components/ClearDataDialog";
+import { ColorThemePicker } from "../components/ColorThemePicker";
+import { SettingsGroup } from "../components/SettingsGroup";
+import { SettingsRow } from "../components/SettingsRow";
+import { SettingsToggleRow } from "../components/SettingsToggleRow";
 import { clearAllDataAsync } from "../utils/clear-all-data";
 
 const MAX_HABITS = 3;
+const TAB_BAR_CLEARANCE = 96;
 
 type TimeEditorTarget = { kind: "floor"; index: number } | { kind: "tasks" };
 
@@ -52,83 +49,21 @@ function getPermissionLabel(status: NotificationSettingsStatus | null): string {
   }
 }
 
-type SettingSwitchProps = {
-  value: boolean;
-  onValueChange: (value: boolean) => void;
-};
-
-function SettingSwitch({ value, onValueChange }: SettingSwitchProps) {
-  const [primary, border, foreground, primaryForeground] = useCSSVariable([
-    "--color-primary",
-    "--color-border",
-    "--color-foreground",
-    "--color-primary-foreground",
-  ]) as [string, string, string, string];
-
-  return (
-    <Switch
-      value={value}
-      onValueChange={onValueChange}
-      trackColor={{ false: border, true: primary }}
-      thumbColor={value ? primaryForeground : foreground}
-    />
-  );
-}
-
-type ToggleRowProps = {
-  label: string;
-  description?: string;
-  value: boolean;
-  onValueChange: (value: boolean) => void;
-};
-
-function ToggleRow({
-  label,
-  description,
-  value,
-  onValueChange,
-}: ToggleRowProps) {
-  return (
-    <View className="flex-row items-center justify-between gap-3">
-      <View className="flex-1 gap-0.5">
-        <AppText variant="label">{label}</AppText>
-        {description ? (
-          <AppText variant="caption" tone="muted">
-            {description}
-          </AppText>
-        ) : null}
-      </View>
-      <SettingSwitch value={value} onValueChange={onValueChange} />
-    </View>
-  );
-}
-
-type TimeRowProps = {
-  label: string;
-  time: ReminderTime;
-  onPress: () => void;
-};
-
-function TimeRow({ label, time, onPress }: TimeRowProps) {
-  const formatted = formatTimeValue(time.hour, time.minute);
-
-  return (
-    <Pressable
-      onPress={onPress}
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${formatted}. Tap to change.`}
-      className="min-h-11 flex-row items-center justify-between gap-3 rounded-2xl bg-surface-muted px-3.5 py-2.5"
-    >
-      <AppText variant="label">{label}</AppText>
-      <AppText variant="label" tone="muted" className="font-lexend-semibold">
-        {formatted}
-      </AppText>
-    </Pressable>
-  );
+function getNotificationDescription(
+  status: NotificationSettingsStatus | null,
+): string {
+  switch (status?.permission) {
+    case "denied":
+      return "Notifications are off. Tap to open system settings.";
+    case "undetermined":
+      return "Allow notifications so reminders can reach you.";
+    default:
+      return "Notifications are not available on this device.";
+  }
 }
 
 export function SettingsScreen() {
+  const insets = useSafeAreaInsets();
   const [status, setStatus] = useState<NotificationSettingsStatus | null>(null);
   const [requestingPermission, setRequestingPermission] = useState(false);
   const [requestingExactAlarm, setRequestingExactAlarm] = useState(false);
@@ -193,6 +128,19 @@ export function SettingsScreen() {
     }
   }, [refreshStatus]);
 
+  const handleNotificationAccessPress = useCallback(() => {
+    if (!status) {
+      return;
+    }
+
+    if (status.permission === "undetermined" && status.canAskAgain) {
+      void requestPermissionIfNeeded();
+      return;
+    }
+
+    void handleOpenNotificationSettings();
+  }, [handleOpenNotificationSettings, requestPermissionIfNeeded, status]);
+
   const handleFloorToggle = useCallback(
     (enabled: boolean) => {
       setFloorEnabled(enabled);
@@ -248,6 +196,8 @@ export function SettingsScreen() {
 
   const notificationsGranted = status?.permission === "granted";
   const exactAlarm = status?.exactAlarm ?? null;
+  const showNotificationAccess = status !== null && !notificationsGranted;
+  const showExactAlarm = Platform.OS === "android" && exactAlarm === "denied";
   const version = Constants.expoConfig?.version ?? "1.0.0";
   const activeTime =
     timeEditor?.kind === "floor"
@@ -261,235 +211,122 @@ export function SettingsScreen() {
       <Screen
         scroll
         edges={["top", "left", "right"]}
-        contentContainerClassName="gap-6 px-5 pb-32 pt-6"
+        contentContainerClassName="gap-6 px-5 pt-6"
+        contentContainerStyle={{
+          paddingBottom: insets.bottom + TAB_BAR_CLEARANCE,
+        }}
       >
         <View className="gap-1">
           <AppText variant="title">Settings</AppText>
           <AppText tone="muted">Reminders, appearance, and your data.</AppText>
         </View>
 
-        <View className="gap-3">
-          <SectionLabel>Notifications</SectionLabel>
-          <Card padding="md" className="gap-3">
-            <View className="flex-row items-center justify-between gap-3">
-              <AppText variant="label">Notification access</AppText>
-              <AppText
-                variant="caption"
-                tone={notificationsGranted ? "primary" : "muted"}
-                className="font-lexend-medium"
-              >
-                {getPermissionLabel(status)}
-              </AppText>
-            </View>
+        <SettingsGroup heading="Appearance">
+          <SettingsRow
+            label="Theme"
+            description="Light, dark, or system"
+            right={<ThemeSwitcher />}
+          />
+          <ColorThemePicker />
+        </SettingsGroup>
 
-            {!notificationsGranted ? (
-              <>
-                <AppText variant="caption" tone="muted">
-                  {status?.permission === "denied"
-                    ? "Notifications are turned off for Voice Tasks. You can enable them in system settings."
-                    : status?.permission === "undetermined"
-                      ? "Allow notifications so Voice Tasks can remind you about your floor and open tasks."
-                      : "Notifications are not available on this device."}
-                </AppText>
-                {status?.permission === "undetermined" && status.canAskAgain ? (
-                  <Button
-                    variant="secondary"
-                    fullWidth
-                    loading={requestingPermission}
-                    onPress={() => {
-                      void requestPermissionIfNeeded();
-                    }}
-                  >
-                    Allow notifications
-                  </Button>
-                ) : null}
-                {status?.permission === "denied" ? (
-                  <Button
-                    variant="secondary"
-                    fullWidth
-                    onPress={() => {
-                      void handleOpenNotificationSettings();
-                    }}
-                  >
-                    Open notification settings
-                  </Button>
-                ) : null}
-              </>
-            ) : null}
+        <SettingsGroup heading="Reminders">
+          <SettingsToggleRow
+            label="Floor reminders"
+            description="Three check-ins a day for your floor."
+            value={settings.floorEnabled}
+            onValueChange={handleFloorToggle}
+          />
+          {settings.floorEnabled
+            ? settings.floorTimes.map((time, index) => (
+                <SettingsRow
+                  key={`floor-reminder-${index}`}
+                  label={`Floor reminder ${index + 1}`}
+                  value={formatTimeValue(time.hour, time.minute)}
+                  onPress={() => setTimeEditor({ kind: "floor", index })}
+                  showChevron
+                />
+              ))
+            : null}
 
-            {Platform.OS === "android" && exactAlarm !== null ? (
-              <View className="gap-2 border-t border-border pt-3">
-                <View className="flex-row items-center justify-between gap-3">
-                  <AppText variant="label">Exact reminder timing</AppText>
-                  <AppText
-                    variant="caption"
-                    tone={exactAlarm === "granted" ? "primary" : "muted"}
-                    className="font-lexend-medium"
-                  >
-                    {exactAlarm === "granted"
-                      ? "Allowed"
-                      : exactAlarm === "denied"
-                        ? "Not allowed"
-                        : "Unavailable"}
-                  </AppText>
-                </View>
-                <AppText variant="caption" tone="muted">
-                  Android can delay reminders unless Alarms &amp; reminders
-                  access is allowed. Without it, reminders still work using
-                  best-effort timing.
-                </AppText>
-                {exactAlarm === "denied" ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    fullWidth
-                    loading={requestingExactAlarm}
-                    onPress={() => {
-                      void handleRequestExactAlarm();
-                    }}
-                  >
-                    Open alarm &amp; reminder settings
-                  </Button>
-                ) : null}
-              </View>
-            ) : null}
-          </Card>
-        </View>
-
-        <View className="gap-3">
-          <SectionLabel>Reminders</SectionLabel>
-          <Card padding="md" className="gap-3">
-            <ToggleRow
-              label="Floor reminders"
-              description="Three check-ins a day for your floor."
-              value={settings.floorEnabled}
-              onValueChange={handleFloorToggle}
+          <SettingsToggleRow
+            label="End-of-day task reminder"
+            description="One reminder a day if tasks are still open."
+            value={settings.tasksEnabled}
+            onValueChange={handleTasksToggle}
+          />
+          {settings.tasksEnabled ? (
+            <SettingsRow
+              label="Task reminder time"
+              value={formatTimeValue(
+                settings.tasksTime.hour,
+                settings.tasksTime.minute,
+              )}
+              onPress={() => setTimeEditor({ kind: "tasks" })}
+              showChevron
             />
-            {settings.floorEnabled ? (
-              <View className="gap-2">
-                {settings.floorTimes.map((time, index) => (
-                  <TimeRow
-                    key={index}
-                    label={`Floor reminder ${index + 1}`}
-                    time={time}
-                    onPress={() => setTimeEditor({ kind: "floor", index })}
-                  />
-                ))}
-              </View>
-            ) : null}
+          ) : null}
 
-            <View className="h-px bg-border" />
-
-            <ToggleRow
-              label="End-of-day task reminder"
-              description="One reminder a day if tasks are still open."
-              value={settings.tasksEnabled}
-              onValueChange={handleTasksToggle}
+          {showNotificationAccess ? (
+            <SettingsRow
+              label="Notification access"
+              description={getNotificationDescription(status)}
+              value={getPermissionLabel(status)}
+              valueTone={status?.permission === "denied" ? "danger" : "muted"}
+              onPress={handleNotificationAccessPress}
+              disabled={requestingPermission}
+              showChevron
             />
-            {settings.tasksEnabled ? (
-              <TimeRow
-                label="Task reminder time"
-                time={settings.tasksTime}
-                onPress={() => setTimeEditor({ kind: "tasks" })}
-              />
-            ) : null}
-          </Card>
-        </View>
+          ) : null}
 
-        <View className="gap-3">
-          <SectionLabel>Floor</SectionLabel>
-          <Card padding="md" className="gap-3">
-            <View className="flex-row items-center justify-between gap-3">
-              <AppText variant="label">Your floor</AppText>
-              <AppText
-                variant="caption"
-                tone="muted"
-                className="font-lexend-medium"
-              >
-                {habits.length} of {MAX_HABITS} habits
-              </AppText>
-            </View>
+          {showExactAlarm ? (
+            <SettingsRow
+              label="Exact reminder timing"
+              description="Allow Alarms & reminders so notifications fire on time."
+              value="Not allowed"
+              valueTone="danger"
+              onPress={() => {
+                void handleRequestExactAlarm();
+              }}
+              disabled={requestingExactAlarm}
+              showChevron
+            />
+          ) : null}
+        </SettingsGroup>
 
-            {habits.length === 0 ? (
-              <AppText variant="caption" tone="muted">
-                Pick up to 3 things you&apos;ll do even on a bad day.
-              </AppText>
-            ) : (
-              <View className="gap-1">
-                {habits.map((habit) => (
-                  <AppText key={habit.id} variant="body" numberOfLines={1}>
-                    • {habit.title}
-                  </AppText>
-                ))}
-              </View>
-            )}
+        <SettingsGroup heading="Floor">
+          <SettingsRow
+            label="Manage floor"
+            value={`${habits.length} of ${MAX_HABITS}`}
+            onPress={() => router.push("/habits")}
+            showChevron
+          />
+        </SettingsGroup>
 
-            <Button
-              variant="secondary"
-              fullWidth
-              onPress={() => router.push("/habits")}
-            >
-              {habits.length === 0 ? "Set up floor" : "Manage floor"}
-            </Button>
-          </Card>
-        </View>
-
-        <View className="gap-3">
-          <SectionLabel>Appearance</SectionLabel>
-          <Card
-            padding="md"
-            className="flex-row items-center justify-between gap-3"
-          >
-            <AppText variant="label">Theme</AppText>
-            <ThemeSwitcher />
-          </Card>
-        </View>
-
-        <View className="gap-3">
-          <SectionLabel>AI</SectionLabel>
-          <Card padding="md">
-            <AppText tone="muted">
+        <SettingsGroup
+          heading="Privacy & data"
+          footer={
+            <AppText variant="caption" tone="muted">
               Organizing a note sends its text to Google Gemini for AI
               processing. Audio recordings stay on this device.
             </AppText>
-          </Card>
+          }
+        >
+          <SettingsRow
+            label="Clear all data"
+            destructive
+            onPress={() => setClearDialogVisible(true)}
+          />
+        </SettingsGroup>
+
+        <View className="items-center gap-1 pb-2">
+          <AppText variant="caption" tone="muted">
+            Version {version}
+          </AppText>
+          <AppText variant="caption" tone="muted" className="text-center">
+            Solar icons by 480 Design (CC BY 4.0)
+          </AppText>
         </View>
-
-        <View className="gap-3">
-          <SectionLabel>Data</SectionLabel>
-          <Card padding="md" className="gap-3">
-            <AppText variant="label">Clear all data</AppText>
-            <AppText variant="caption" tone="muted">
-              Removes all tasks, notes, floor habits, and reminder settings from
-              this device. This cannot be undone.
-            </AppText>
-            <Button
-              variant="danger"
-              fullWidth
-              onPress={() => setClearDialogVisible(true)}
-            >
-              Clear all data
-            </Button>
-          </Card>
-
-          <Card
-            padding="md"
-            className="flex-row items-center justify-between gap-3"
-          >
-            <AppText variant="label">Version</AppText>
-            <AppText
-              variant="caption"
-              tone="muted"
-              className="font-lexend-medium"
-            >
-              {version}
-            </AppText>
-          </Card>
-        </View>
-
-        <AppText variant="caption" tone="muted" className="text-center">
-          Solar icons by 480 Design (CC BY 4.0)
-        </AppText>
       </Screen>
 
       <TimeWheelSheet

@@ -57,8 +57,8 @@ export function ClearDataDialog({
             </View>
             <AppText variant="heading">Clear all data?</AppText>
             <AppText tone="muted" className="text-center">
-              This permanently removes all tasks, notes, floor habits, and
-              reminder settings from this device.
+              This permanently removes all tasks, notes, floor habits, reminder
+              settings, and your theme choice from this device.
             </AppText>
           </View>
           <View className="flex-row gap-3">

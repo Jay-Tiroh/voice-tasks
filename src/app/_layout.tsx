@@ -3,6 +3,7 @@ import "../global.css";
 
 import { Stack } from "expo-router";
 import { useEffect } from "react";
+import { Platform } from "react-native";
 
 import { AppProviders } from "@/core/providers/AppProviders";
 import { restoreThemePreference } from "@/core/theme";
@@ -16,6 +17,12 @@ import {
 
 initializeNotifications();
 
+// Apply the saved light/dark and colour theme before the first render on
+// native so the default palette never flashes.
+if (Platform.OS !== "web") {
+  restoreThemePreference();
+}
+
 export default function RootLayout() {
   const hasOnboarded = useOnboardingStore((state) => state.hasOnboarded);
 
@@ -23,7 +30,9 @@ export default function RootLayout() {
   useDailyReminderSync();
 
   useEffect(() => {
-    restoreThemePreference();
+    if (Platform.OS === "web") {
+      restoreThemePreference();
+    }
     void reconcileTaskRemindersOnStartupAsync();
   }, []);
 

@@ -37,8 +37,8 @@ export function HeatmapCard({
   startDate,
 }: HeatmapCardProps) {
   const [gridWidth, setGridWidth] = useState(0);
-  const [success, surfaceMuted] = useCSSVariable([
-    "--color-success",
+  const [accent, surfaceMuted] = useCSSVariable([
+    "--color-accent",
     "--color-surface-muted",
   ]) as [string, string];
   const weeks = buildHeatmapWeeks(todayKey, logs);
@@ -75,7 +75,7 @@ export function HeatmapCard({
                       width: squareSize,
                       height: squareSize,
                       borderRadius: CELL_RADIUS,
-                      backgroundColor: day.level === 0 ? surfaceMuted : success,
+                      backgroundColor: day.level === 0 ? surfaceMuted : accent,
                       opacity: LEVEL_OPACITY[day.level],
                     }}
                   />
