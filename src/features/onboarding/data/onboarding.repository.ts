@@ -10,6 +10,11 @@ export type OnboardingRepository = {
 export const onboardingRepository: OnboardingRepository = {
   hasCompleted: () => mmkv.getBoolean(STORAGE_KEY) ?? false,
   setCompleted: (completed) => {
-    mmkv.set(STORAGE_KEY, completed);
+    if (completed) {
+      mmkv.set(STORAGE_KEY, true);
+      return;
+    }
+
+    mmkv.remove(STORAGE_KEY);
   },
 };

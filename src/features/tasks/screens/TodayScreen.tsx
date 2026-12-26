@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useProfile } from "@/core/profile";
 import { FloorCard } from "@/features/habits";
 import { RecordTaskModal, type VoiceDraft } from "@/features/voice";
 import {
@@ -29,8 +30,6 @@ import {
   startOfDay,
 } from "../utils/task-date";
 
-const USER_NAME = "Jethro";
-
 function getGreeting(date: Date): string {
   const hour = date.getHours();
 
@@ -47,6 +46,7 @@ function getGreeting(date: Date): string {
 
 export function TodayScreen() {
   const insets = useSafeAreaInsets();
+  const { name } = useProfile();
   const tasks = useTasksStore((state) => state.tasks);
   const addTask = useTasksStore((state) => state.addTask);
   const toggleTask = useTasksStore((state) => state.toggleTask);
@@ -191,10 +191,12 @@ export function TodayScreen() {
             </View>
 
             <AppText variant="hero" className="mt-2">
-              {greeting},{" "}
-              <AppText variant="hero" className="text-primary/60">
-                {USER_NAME}
-              </AppText>
+              {name ? `${greeting}, ` : greeting}
+              {name ? (
+                <AppText variant="hero" className="text-primary/60">
+                  {name}
+                </AppText>
+              ) : null}
             </AppText>
 
             <WeekStrip

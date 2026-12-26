@@ -1,8 +1,8 @@
-import { Uniwind } from "uniwind";
+import { Uniwind, useUniwind } from "uniwind";
 import { create } from "zustand";
 
 import {
-  COLOR_THEME_PALETTES,
+  getColorThemeTokens,
   toColorThemeCSSVariables,
   type ColorThemeMode,
 } from "./theme.palettes";
@@ -27,7 +27,7 @@ const applyColorThemeToMode = (
   colorTheme: ColorThemeId,
   mode: ColorThemeMode,
 ) => {
-  const tokens = COLOR_THEME_PALETTES[colorTheme][mode];
+  const tokens = getColorThemeTokens(colorTheme, mode);
 
   Uniwind.updateCSSVariables(mode, toColorThemeCSSVariables(tokens));
 };
@@ -93,4 +93,10 @@ export const useColorTheme = () => {
   const setColorTheme = useThemePreferenceStore((state) => state.setColorTheme);
 
   return { colorTheme, setColorTheme };
+};
+
+export const useResolvedThemeMode = (): ColorThemeMode => {
+  const { theme } = useUniwind();
+
+  return theme === "dark" ? "dark" : "light";
 };

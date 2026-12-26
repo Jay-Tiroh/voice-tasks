@@ -110,6 +110,10 @@ the primary and accent tokens (plus their derived soft, pressed, and foreground
 shades) for both light and dark modes via `Uniwind.updateCSSVariables`. Palettes
 live in `src/core/theme/theme.palettes.ts`.
 
+## Credits
+
+- Solar icons by 480 Design — [Solar icon set](https://icon-sets.iconify.design/solar/) · [CC BY 4.0 licence](https://creativecommons.org/licenses/by/4.0/)
+
 ## Get started
 
 1. Install dependencies

@@ -5,6 +5,7 @@ import { onboardingRepository } from "../data/onboarding.repository";
 type OnboardingState = {
   hasOnboarded: boolean;
   completeOnboarding: () => void;
+  resetOnboarding: () => void;
 };
 
 export const useOnboardingStore = create<OnboardingState>((set) => ({
@@ -12,5 +13,9 @@ export const useOnboardingStore = create<OnboardingState>((set) => ({
   completeOnboarding: () => {
     onboardingRepository.setCompleted(true);
     set({ hasOnboarded: true });
+  },
+  resetOnboarding: () => {
+    onboardingRepository.setCompleted(false);
+    set({ hasOnboarded: false });
   },
 }));

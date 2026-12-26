@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useProfile } from "@/core/profile";
 import { useHabitsStore } from "@/features/habits";
 import {
   syncDailyRemindersAsync,
@@ -22,6 +23,7 @@ import { showErrorToast, showSuccessToast } from "@/shared/utils/toast";
 
 import { ClearDataDialog } from "../components/ClearDataDialog";
 import { ColorThemePicker } from "../components/ColorThemePicker";
+import { NameEditorDialog } from "../components/NameEditorDialog";
 import { SettingsGroup } from "../components/SettingsGroup";
 import { SettingsRow } from "../components/SettingsRow";
 import { SettingsToggleRow } from "../components/SettingsToggleRow";
@@ -69,8 +71,10 @@ export function SettingsScreen() {
   const [requestingExactAlarm, setRequestingExactAlarm] = useState(false);
   const [clearDialogVisible, setClearDialogVisible] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [nameDialogVisible, setNameDialogVisible] = useState(false);
   const [timeEditor, setTimeEditor] = useState<TimeEditorTarget | null>(null);
 
+  const { name, setName } = useProfile();
   const habits = useHabitsStore((state) => state.habits);
   const settings = useReminderSettingsStore((state) => state.settings);
   const setFloorEnabled = useReminderSettingsStore(
@@ -179,6 +183,14 @@ export function SettingsScreen() {
     [setFloorTime, setTasksTime, timeEditor],
   );
 
+  const handleSaveName = useCallback(
+    (nextName: string) => {
+      setName(nextName);
+      setNameDialogVisible(false);
+    },
+    [setName],
+  );
+
   const handleConfirmClear = useCallback(async () => {
     setClearing(true);
 
@@ -186,6 +198,7 @@ export function SettingsScreen() {
       await clearAllDataAsync();
       setClearDialogVisible(false);
       showSuccessToast({ message: "All data cleared." });
+      router.replace("/onboarding");
     } catch (error) {
       console.warn("[settings] Failed to clear all data.", error);
       showErrorToast({ message: "Could not clear all data. Try again." });
@@ -220,6 +233,17 @@ export function SettingsScreen() {
           <AppText variant="title">Settings</AppText>
           <AppText tone="muted">Reminders, appearance, and your data.</AppText>
         </View>
+
+        <SettingsGroup heading="Profile">
+          <SettingsRow
+            label="Name"
+            description={name ? undefined : "Used for your greeting"}
+            value={name ?? "Not set"}
+            valueTone={name ? "default" : "primary"}
+            onPress={() => setNameDialogVisible(true)}
+            showChevron
+          />
+        </SettingsGroup>
 
         <SettingsGroup heading="Appearance">
           <SettingsRow
@@ -323,9 +347,6 @@ export function SettingsScreen() {
           <AppText variant="caption" tone="muted">
             Version {version}
           </AppText>
-          <AppText variant="caption" tone="muted" className="text-center">
-            Solar icons by 480 Design (CC BY 4.0)
-          </AppText>
         </View>
       </Screen>
 
@@ -345,6 +366,16 @@ export function SettingsScreen() {
           void handleConfirmClear();
         }}
       />
+
+      {nameDialogVisible ? (
+        <NameEditorDialog
+          key={name ?? "new-name"}
+          visible
+          initialName={name}
+          onCancel={() => setNameDialogVisible(false)}
+          onSave={handleSaveName}
+        />
+      ) : null}
     </>
   );
 }

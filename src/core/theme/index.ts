@@ -10,6 +10,7 @@ export {
 export {
   restoreThemePreference,
   useColorTheme,
+  useResolvedThemeMode,
   useThemePreference,
   useThemePreferenceStore,
 } from "./theme.store";

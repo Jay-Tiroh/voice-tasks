@@ -2,13 +2,13 @@ import { Check } from "phosphor-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { tv } from "tailwind-variants";
-import { useUniwind } from "uniwind";
 
 import {
   COLOR_THEME_PALETTES,
   COLOR_THEMES,
   getColorThemeTokens,
   useColorTheme,
+  useResolvedThemeMode,
   type ColorThemeId,
 } from "@/core/theme";
 
@@ -96,9 +96,8 @@ function ColorThemeOption({
 
 export function ColorThemePicker() {
   const { colorTheme, setColorTheme } = useColorTheme();
-  const { theme } = useUniwind();
   const styles = colorThemePickerStyles();
-  const mode = theme === "dark" ? "dark" : "light";
+  const mode = useResolvedThemeMode();
 
   return (
     <View className={styles.root()} accessibilityRole="radiogroup">
