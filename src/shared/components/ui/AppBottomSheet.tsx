@@ -291,39 +291,39 @@ export const AppBottomSheet = forwardRef<
   );
 
   return (
-    <SheetContentPanningContext.Provider value={contentPanningContext}>
-      <BottomSheetModal
-        ref={sheetRef}
-        enableDynamicSizing
-        maxDynamicContentSize={maxDynamicContentSize}
-        enablePanDownToClose={enablePanDownToClose}
-        enableContentPanningGesture={
-          enableContentPanningGesture && !contentPanningLocked
-        }
-        enableHandlePanningGesture={enableHandlePanningGesture}
-        keyboardBehavior="interactive"
-        keyboardBlurBehavior="restore"
-        android_keyboardInputMode="adjustResize"
-        backdropComponent={renderBackdrop}
-        onDismiss={handleDismiss}
-        onChange={onChange}
-        backgroundStyle={{
-          backgroundColor: background,
-          borderTopLeftRadius: 28,
-          borderTopRightRadius: 28,
-        }}
-        handleIndicatorStyle={{ backgroundColor: border }}
-      >
-        <BottomSheetView>
-          <View
-            style={{
-              paddingBottom: insets.bottom + 20 + keyboardOverlap,
-            }}
-          >
+    <BottomSheetModal
+      ref={sheetRef}
+      enableDynamicSizing
+      maxDynamicContentSize={maxDynamicContentSize}
+      enablePanDownToClose={enablePanDownToClose}
+      enableContentPanningGesture={
+        enableContentPanningGesture && !contentPanningLocked
+      }
+      enableHandlePanningGesture={enableHandlePanningGesture}
+      keyboardBehavior="interactive"
+      keyboardBlurBehavior="restore"
+      android_keyboardInputMode="adjustResize"
+      backdropComponent={renderBackdrop}
+      onDismiss={handleDismiss}
+      onChange={onChange}
+      backgroundStyle={{
+        backgroundColor: background,
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+      }}
+      handleIndicatorStyle={{ backgroundColor: border }}
+    >
+      <BottomSheetView>
+        <View
+          style={{
+            paddingBottom: insets.bottom + 20 + keyboardOverlap,
+          }}
+        >
+          <SheetContentPanningContext.Provider value={contentPanningContext}>
             <View ref={contentRef}>{children}</View>
-          </View>
-        </BottomSheetView>
-      </BottomSheetModal>
-    </SheetContentPanningContext.Provider>
+          </SheetContentPanningContext.Provider>
+        </View>
+      </BottomSheetView>
+    </BottomSheetModal>
   );
 });
